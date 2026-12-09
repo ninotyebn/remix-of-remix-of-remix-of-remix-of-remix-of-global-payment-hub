@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Payout/withdraw gating is enforced by RLS on public.transactions (insert only payin unless profile verified); UI check uses canMoveMoneyOut in src/lib/payments.ts. Why: server must enforce, UI only hides.
+- Users cannot change profiles.verification_status (column-level grants); they move to 'pending' only via submit_verification(). Why: prevent self-verification.
+- Dashboard is one route with ?tab= sections. Why: compact single dashboard.
