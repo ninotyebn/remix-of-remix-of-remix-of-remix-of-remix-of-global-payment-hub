@@ -7,9 +7,9 @@ import { COUNTRIES } from "@/lib/payments";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Zuripay — Global & African payment gateway" },
+      { title: "Livra Payment — Global & African payment gateway" },
       { name: "description", content: "Accept pay-ins and send payouts with mobile money, cards, airtime, paybill, FX exchange, virtual cards and payment links in every African country and worldwide." },
-      { property: "og:title", content: "Zuripay — Global & African payment gateway" },
+      { property: "og:title", content: "Livra Payment — Global & African payment gateway" },
       { property: "og:description", content: "One API for mobile money, cards, airtime, paybill, payouts, virtual cards and payment links." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -71,7 +71,7 @@ function Home() {
 
             <div className="relative grid grid-cols-2 gap-3 self-end">
               <div className="col-span-2 rounded-3xl bg-card-gradient p-5 text-primary-foreground shadow-soft">
-                <div className="flex items-center justify-between text-xs opacity-80"><span>Zuripay Virtual</span><span>VISA</span></div>
+                <div className="flex items-center justify-between text-xs opacity-80"><span>Livra Virtual</span><span>VISA</span></div>
                 <p className="mt-8 font-mono text-lg tracking-widest">•••• •••• •••• 4821</p>
                 <div className="mt-4 flex justify-between text-xs opacity-80"><span>Available $2,480.00</span><span>12/29</span></div>
               </div>
@@ -185,7 +185,7 @@ function Home() {
           <Link to="/auth" search={{ mode: "signup" }} className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground">Sign up free <ArrowRight className="h-4 w-4" /></Link>
         </div>
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-          <Logo /><span>© {new Date().getFullYear()} Zuripay. All rights reserved.</span>
+          <Logo /><span>© {new Date().getFullYear()} Livra Payment. All rights reserved.</span>
         </footer>
       </section>
     </div>
@@ -204,7 +204,7 @@ function Stat({ icon: Icon, label, value, note }: { icon: typeof Wallet; label: 
 export function Logo() {
   return (
     <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
-      <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground">Z</span> ZURIPAY
+      <span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground">L</span> LIVRA PAYMENT
     </Link>
   );
 }

@@ -11,7 +11,7 @@ import { COUNTRIES, CURRENCIES, canMoveMoneyOut, fmt } from "@/lib/payments";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: z.object({ tab: z.string().optional() }),
-  head: () => ({ meta: [{ title: "Dashboard — Zuripay" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Dashboard — Livra Payment" }, { name: "robots", content: "noindex" }] }),
   component: Dashboard,
 });
 
@@ -67,7 +67,7 @@ function Dashboard() {
     <div className="min-h-screen bg-muted font-sans">
       <div className="mx-auto flex max-w-7xl gap-4 p-3 sm:p-4">
         <aside className="sticky top-4 hidden h-[calc(100vh-2rem)] w-56 shrink-0 flex-col rounded-3xl bg-card p-4 md:flex">
-          <Link to="/" className="flex items-center gap-2 px-2 font-bold"><span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground">Z</span> ZURIPAY</Link>
+          <Link to="/" className="flex items-center gap-2 px-2 font-bold"><span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground">L</span> LIVRA PAYMENT</Link>
           <nav className="mt-6 space-y-1">
             {TABS.map((t) => (
               <Link key={t.id} to="/dashboard" search={{ tab: t.id }}

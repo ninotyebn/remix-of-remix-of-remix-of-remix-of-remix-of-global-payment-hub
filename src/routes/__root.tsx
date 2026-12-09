@@ -83,10 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Zuripay — Global & African payments" },
+      { title: "Livra Payment — Global & African payments" },
       { name: "description", content: "Pay-ins, payouts, mobile money, cards, virtual cards and payment links across Africa and the world." },
       
-      { property: "og:title", content: "Zuripay — Global & African payments" },
+      { property: "og:title", content: "Livra Payment — Global & African payments" },
       { property: "og:description", content: "Pay-ins, payouts, mobile money, cards, virtual cards and payment links across Africa and the world." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

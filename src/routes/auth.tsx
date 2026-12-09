@@ -9,10 +9,10 @@ export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ mode: z.string().optional() }),
   head: () => ({
     meta: [
-      { title: "Sign in or sign up — Zuripay" },
-      { name: "description", content: "Create your Zuripay account and open a free payments sandbox." },
-      { property: "og:title", content: "Sign in or sign up — Zuripay" },
-      { property: "og:description", content: "Create your Zuripay account and open a free payments sandbox." },
+      { title: "Sign in or sign up — Livra Payment" },
+      { name: "description", content: "Create your Livra Payment account and open a free payments sandbox." },
+      { property: "og:title", content: "Sign in or sign up — Livra Payment" },
+      { property: "og:description", content: "Create your Livra Payment account and open a free payments sandbox." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -59,7 +59,7 @@ function AuthPage() {
   return (
     <div className="bg-hero grid min-h-screen place-items-center px-4 py-10 font-sans">
       <div className="w-full max-w-md rounded-3xl bg-card p-7 shadow-soft">
-        <Link to="/" className="flex items-center gap-2 font-bold"><span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground">Z</span> ZURIPAY</Link>
+        <Link to="/" className="flex items-center gap-2 font-bold"><span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground">L</span> LIVRA PAYMENT</Link>
         {sent ? (
           <div className="mt-6">
             <h1 className="text-2xl font-semibold">Check your email</h1>
@@ -86,7 +86,7 @@ function AuthPage() {
               </button>
             </form>
             <p className="mt-5 text-center text-sm text-muted-foreground">
-              {isSignup ? "Already have an account? " : "New to Zuripay? "}
+              {isSignup ? "Already have an account? " : "New to Livra Payment? "}
               <Link to="/auth" search={isSignup ? {} : { mode: "signup" }} className="font-medium text-primary">{isSignup ? "Sign in" : "Create account"}</Link>
             </p>
           </>
