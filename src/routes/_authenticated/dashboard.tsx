@@ -4,14 +4,23 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
-  LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Snowflake, FlaskConical,
+  ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Snowflake, FlaskConical,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES, CURRENCIES, canMoveMoneyOut, fmt } from "@/lib/payments";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional() }),
-  head: () => ({ meta: [{ title: "Dashboard — Livra Payment" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Dashboard — Livra Payment" },
+    { name: "description", content: "Manage your Livra Payment balances, pay-ins, payouts and virtual cards." },
+    { property: "og:title", content: "Dashboard — Livra Payment" },
+    { property: "og:description", content: "Your Livra Payment account, wallets and payment activity." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: Dashboard,
 });
 
@@ -73,19 +82,19 @@ function Dashboard() {
 
   return (
     <div className="min-h-screen bg-muted font-sans">
-      <div className="mx-auto flex max-w-7xl gap-4 p-3 sm:p-4">
-        <aside className="sticky top-4 hidden h-[calc(100vh-2rem)] w-60 shrink-0 flex-col rounded-3xl bg-card p-4 md:flex">
-          <Link to="/" className="flex items-center gap-2 px-2 font-bold"><span className="grid h-8 w-8 place-items-center rounded-xl bg-primary text-primary-foreground">L</span> LIVRA PAYMENT</Link>
+      <div className="flex min-h-screen w-full">
+        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-border bg-card p-4 md:flex">
+          <Link to="/" className="flex items-center gap-2 px-2 font-bold"><span className="grid h-8 w-8 place-items-center rounded-[6px] bg-primary text-primary-foreground">L</span> LIVRA PAYMENT</Link>
           <p className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Menu</p>
           <nav className="mt-2 space-y-0.5">
             {TABS.map((t) => (
               <Link key={t.id} to="/dashboard" search={{ tab: t.id }}
-                className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm ${tab === t.id ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-secondary"}`}>
+                className={`flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-sm ${tab === t.id ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-secondary"}`}>
                 <t.icon className="h-4 w-4" />{t.label}
               </Link>
             ))}
           </nav>
-          <div className="mt-auto rounded-2xl bg-muted p-3">
+          <div className="mt-auto rounded-[8px] bg-muted p-3">
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5">
               <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm font-semibold uppercase text-primary-foreground">{name.slice(0, 1) || "?"}</span>
               <div className="min-w-0">
@@ -100,8 +109,8 @@ function Dashboard() {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 space-y-4">
-          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-3xl bg-card px-5 py-4">
+        <main className="min-w-0 flex-1">
+          <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card px-4 py-4 sm:px-6">
             <div className="min-w-0">
               <p className="text-xs text-muted-foreground">{p?.business_name || "Welcome back"}</p>
               <h1 className="truncate text-lg font-semibold">{TABS.find((t) => t.id === tab)?.label ?? "Overview"}</h1>
@@ -111,13 +120,14 @@ function Dashboard() {
               <button onClick={signOut} className="rounded-full p-2 text-muted-foreground md:hidden" aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
             </div>
           </header>
+          <div className="space-y-4 p-3 sm:p-5 lg:p-6">
           <div className="flex gap-1.5 overflow-x-auto md:hidden">
             {TABS.map((t) => (
               <Link key={t.id} to="/dashboard" search={{ tab: t.id }} className={`shrink-0 rounded-full px-3 py-1.5 text-xs ${tab === t.id ? "bg-primary text-primary-foreground" : "bg-card"}`}>{t.label}</Link>
             ))}
           </div>
 
-          {tab === "overview" && <Overview />}
+          {tab === "overview" && <Overview verified={verified} />}
           {tab === "balance" && <Balance action={action} verified={verified} country={country} />}
           {tab === "transactions" && <Transactions type={search.type ?? "all"} />}
           {tab === "methods" && <Methods country={country} />}
@@ -125,6 +135,7 @@ function Dashboard() {
           {tab === "cards" && <Cards />}
           {tab === "developer" && <Developer userId={p?.id ?? ""} />}
           {tab === "settings" && <SettingsView profile={p} />}
+          </div>
         </main>
       </div>
     </div>
@@ -139,17 +150,20 @@ function Balance({ action, verified, country }: { action: string; verified: bool
     return Object.entries(m);
   }, [tx.data]);
   const actions = [
-    { id: "receive", label: "Receive", locked: false },
+    { id: "receive", label: "Deposit", locked: false },
     { id: "send", label: "Send payout", locked: !verified },
     { id: "withdraw", label: "Withdraw", locked: !verified },
     { id: "exchange", label: "Exchange", locked: false },
   ];
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {balances.length === 0 && <div className={card}><p className="text-xs text-muted-foreground">USD wallet</p><p className="mt-2 text-2xl font-bold">$0.00</p></div>}
-        {balances.map(([c, v]) => (
-          <div key={c} className={card}><p className="text-xs text-muted-foreground">{c} wallet</p><p className="mt-2 text-2xl font-bold">{fmt(v, c)}</p></div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {(balances.length ? balances : [["USD", 0] as [string, number]]).map(([c, v]) => (
+          <div key={c} className={card}>
+            <p className="text-xs text-muted-foreground">{c} wallet</p>
+            <p className="mt-2 break-words text-2xl font-bold">{fmt(v, c)}</p>
+            <WalletActions verified={verified} />
+          </div>
         ))}
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -221,7 +235,7 @@ function Developer({ userId }: { userId: string }) {
         {keys.map(([label, v]) => (
           <div key={label}>
             <p className="text-xs text-muted-foreground">{label}</p>
-            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-muted px-3 py-2">
+            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-[6px] bg-muted px-3 py-2">
               <code className="truncate font-mono text-xs">{v}</code>
               <button onClick={() => { navigator.clipboard.writeText(v); toast.success("Copied"); }} className="rounded-full bg-card p-1.5" aria-label={`Copy ${label}`}><Copy className="h-3.5 w-3.5" /></button>
             </div>
@@ -231,7 +245,7 @@ function Developer({ userId }: { userId: string }) {
       </div>
       <div className={card}>
         <h2 className="font-semibold">Quick start</h2>
-        <pre className="mt-3 overflow-x-auto rounded-xl bg-ink p-4 font-mono text-xs text-primary-foreground">{`curl https://api.livrapayment.com/v1/payins \\
+        <pre className="mt-3 overflow-x-auto rounded-[6px] bg-ink p-4 font-mono text-xs text-primary-foreground">{`curl https://api.livrapayment.com/v1/payins \\
   -H "Authorization: Bearer sk_test_..." \\
   -d amount=4500 -d currency=KES \\
   -d method=mpesa -d phone=+254712345678`}</pre>
@@ -278,47 +292,63 @@ function StatusBadge({ status }: { status: string }) {
   return <span className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${cls}`}>{status}</span>;
 }
 
-const card = "rounded-3xl bg-card p-5";
-const input = "w-full rounded-xl border border-input bg-card px-3 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring";
+const card = "rounded-[8px] bg-card p-5";
+const input = "w-full rounded-[6px] border border-input bg-card px-3 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 
-function Overview() {
+function WalletActions({ verified }: { verified: boolean }) {
+  return (
+    <div className="mt-4 grid grid-cols-2 gap-2">
+      <Button asChild size="sm" className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "balance", action: "receive" }}><Plus />Deposit</Link></Button>
+      <Button asChild size="sm" variant="outline" className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "balance", action: "withdraw" }}>{verified ? <ArrowUpRight /> : <Lock />}Withdraw</Link></Button>
+    </div>
+  );
+}
+
+function Overview({ verified }: { verified: boolean }) {
   const tx = useTx();
+  const cards = useQuery({ queryKey: ["cards"], queryFn: async () => {
+    const { data, error } = await supabase.from("virtual_cards").select("*").order("created_at");
+    if (error) throw error;
+    return data ?? [];
+  } });
   const balances = useMemo(() => {
     const m: Record<string, number> = {};
     for (const t of tx.data ?? []) m[t.currency] = (m[t.currency] ?? 0) + (t.kind === "payin" ? 1 : -1) * Number(t.amount);
-    return m;
+    return Object.entries(m);
   }, [tx.data]);
-  const totals = useMemo(() => {
-    const r = { payin: 0, payout: 0, withdraw: 0 };
-    for (const t of tx.data ?? []) r[t.kind as keyof typeof r] += 1;
-    return r;
-  }, [tx.data]);
-  const entries = Object.entries(balances);
+  const payins = (tx.data ?? []).filter((t) => t.kind === "payin").length;
+  const payouts = (tx.data ?? []).filter((t) => t.kind === "payout").length;
+  const summaries = [
+    { label: "Pay-ins", value: payins, detail: "Payments received", icon: ArrowDownLeft, tab: "balance", action: "receive", button: "Open pay-ins" },
+    { label: "Payouts", value: payouts, detail: "Payments sent", icon: ArrowUpRight, tab: "balance", action: "send", button: "Open payouts" },
+    { label: "Cards", value: cards.data?.length ?? 0, detail: "Virtual cards", icon: CreditCard, tab: "cards", button: "Manage cards" },
+  ];
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-3xl bg-card-gradient p-5 text-primary-foreground sm:col-span-2">
-          <p className="text-xs opacity-80">Wallet balances</p>
-          {entries.length === 0 ? <p className="mt-2 text-3xl font-bold">$0.00</p> : (
-            <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">{entries.map(([c, v]) => <p key={c} className="text-2xl font-bold">{fmt(v, c)}</p>)}</div>
-          )}
-          <div className="mt-4 flex gap-2">
-            <Link to="/dashboard" search={{ tab: "payin" }} className="rounded-full bg-accent px-4 py-2 text-xs font-semibold text-accent-foreground">Receive</Link>
-            <Link to="/dashboard" search={{ tab: "payout" }} className="rounded-full bg-card/20 px-4 py-2 text-xs font-semibold">Send</Link>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section aria-label="Balance summary" className={card + " flex min-w-0 flex-col"}>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-medium text-muted-foreground">Balance</h2><Wallet className="h-5 w-5 shrink-0 text-primary" /></div>
+          <div className="mt-3 min-h-16 space-y-1">
+            {(balances.length ? balances : [["USD", 0] as [string, number]]).map(([c, v]) => <p key={c} className="break-words text-2xl font-bold">{fmt(v, c)}</p>)}
           </div>
-        </div>
-        <Mini label="Pay-ins" value={totals.payin} />
-        <Mini label="Payouts & withdrawals" value={totals.payout + totals.withdraw} />
+          <WalletActions verified={verified} />
+          <Button asChild variant="ghost" size="sm" className="mt-3 w-full justify-between rounded-[6px] border-t border-border"><Link to="/dashboard" search={{ tab: "balance" }}>View balances<ArrowRight /></Link></Button>
+        </section>
+        {summaries.map((s) => (
+          <section key={s.label} aria-label={s.label + " summary"} className={card + " flex min-w-0 flex-col"}>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-medium text-muted-foreground">{s.label}</h2><s.icon className="h-5 w-5 shrink-0 text-primary" /></div>
+            <p className="mt-3 text-3xl font-bold">{s.value}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{s.detail}</p>
+            <Button asChild variant="ghost" size="sm" className="mt-auto w-full justify-between rounded-[6px] border-t border-border pt-3"><Link to="/dashboard" search={{ tab: s.tab, ...(s.action ? { action: s.action } : {}) }}>{s.button}<ArrowRight /></Link></Button>
+          </section>
+        ))}
       </div>
-      <div className={card}>
-        <h2 className="font-semibold">Recent transactions</h2>
-        <TxTable rows={tx.data ?? []} />
-      </div>
+      <section className="border-t border-border bg-card px-4 py-4 sm:px-5">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><h2 className="min-w-0 font-semibold">Recent transactions</h2><Button asChild variant="ghost" size="sm"><Link to="/dashboard" search={{ tab: "transactions" }}>View all<ArrowRight /></Link></Button></div>
+        <TxTable rows={(tx.data ?? []).slice(0, 8)} />
+      </section>
     </>
   );
-}
-function Mini({ label, value }: { label: string; value: number }) {
-  return <div className={card}><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-bold">{value}</p><p className="text-xs text-muted-foreground">transactions</p></div>;
 }
 
 function TxTable({ rows }: { rows: Tx[] }) {
@@ -352,7 +382,7 @@ const txSchema = z.object({
 function MoveMoney({ kind, country }: { kind: "payin" | "payout" | "withdraw"; country: string }) {
   const qc = useQueryClient();
   const [cc, setCc] = useState(country);
-  const c = COUNTRIES.find((x) => x.code === cc) ?? COUNTRIES[0]!;
+  const c = COUNTRIES.find((x) => x.code === cc) ?? { code: "KE", name: "Kenya", currency: "KES", methods: ["M-Pesa", "Card"] };
   const tx = useTx();
   const m = useMutation({
     mutationFn: async (v: z.infer<typeof txSchema>) => {
@@ -386,7 +416,7 @@ function MoveMoney({ kind, country }: { kind: "payin" | "payout" | "withdraw"; c
         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
           <input name="amount" type="number" step="0.01" min="1" placeholder="Amount" className={input} required aria-label="Amount" />
           <input type="hidden" name="currency" value={c.currency} />
-          <span className="grid place-items-center rounded-xl bg-secondary px-3 text-sm font-medium">{c.currency}</span>
+          <span className="grid place-items-center rounded-[6px] bg-secondary px-3 text-sm font-medium">{c.currency}</span>
         </div>
         <input name="counterparty" placeholder={titles[kind][1]} className={input} required aria-label={titles[kind][1]} />
         <button disabled={m.isPending} className="w-full rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
@@ -423,7 +453,7 @@ function Exchange() {
         <select className={input} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From currency">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-        <div className="rounded-xl bg-secondary px-3 py-2.5 text-lg font-semibold">{fmt(out, to)}</div>
+        <div className="rounded-[6px] bg-secondary px-3 py-2.5 text-lg font-semibold">{fmt(out, to)}</div>
         <select className={input} value={to} onChange={(e) => setTo(e.target.value)} aria-label="To currency">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
       </div>
       <p className="text-xs text-muted-foreground">Indicative sandbox rate: 1 {from} = {((RATES[to] ?? 1) / (RATES[from] ?? 1)).toFixed(4)} {to}</p>
@@ -458,7 +488,7 @@ function Cards() {
       </form>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {(q.data ?? []).map((c) => (
-          <div key={c.id} className={`rounded-3xl p-5 text-primary-foreground ${c.frozen ? "bg-ink opacity-70" : "bg-card-gradient"}`}>
+          <div key={c.id} className={`rounded-[8px] p-5 text-primary-foreground ${c.frozen ? "bg-ink opacity-70" : "bg-card-gradient"}`}>
             <div className="flex justify-between text-xs opacity-80"><span>{c.label}</span><span>VISA</span></div>
             <p className="mt-7 font-mono tracking-widest">•••• •••• •••• {c.last4}</p>
             <div className="mt-4 flex items-center justify-between text-xs">
@@ -526,7 +556,7 @@ function Verify({ status }: { status: string }) {
     <div className={card}>
       <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Account verification</h2><StatusBadge status={status} /></div>
       <p className="mt-1 text-sm text-muted-foreground">Verification unlocks payouts, withdrawals and live mode.</p>
-      <ul className="mt-5 space-y-2">{steps.map((s) => <li key={s} className="flex items-center gap-2 rounded-xl bg-muted px-3 py-2.5 text-sm"><ShieldCheck className="h-4 w-4 text-primary" />{s}</li>)}</ul>
+      <ul className="mt-5 space-y-2">{steps.map((s) => <li key={s} className="flex items-center gap-2 rounded-[6px] bg-muted px-3 py-2.5 text-sm"><ShieldCheck className="h-4 w-4 text-primary" />{s}</li>)}</ul>
       {status === "unverified" && <button onClick={() => m.mutate()} disabled={m.isPending} className="mt-5 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground">Submit for review</button>}
       {status === "pending" && <p className="mt-5 text-sm text-primary">Your documents are under review. We'll notify you once approved.</p>}
       {status === "verified" && <p className="mt-5 text-sm text-success">You're verified. Payouts and withdrawals are unlocked.</p>}

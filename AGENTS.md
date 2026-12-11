@@ -33,3 +33,5 @@ use the editor.
 - Payout/withdraw gating is enforced by RLS on public.transactions (insert only payin unless profile verified); UI check uses canMoveMoneyOut in src/lib/payments.ts. Why: server must enforce, UI only hides.
 - Users cannot change profiles.verification_status (column-level grants); they move to 'pending' only via submit_verification(). Why: prevent self-verification.
 - Dashboard is one route with ?tab= sections. Why: compact single dashboard.
+
+- Dashboard uses a full-width shell with a sticky desktop sidebar and shared wallet action links; keep overview shortcuts on the existing tab/action navigation so verification checks remain centralized.
