@@ -9,6 +9,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, totalIn, transactionsCsv, walletBalances } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -62,6 +63,27 @@ function useTx() {
   });
 }
 
+type Option = { value: string; label: string; hint?: string };
+const CURRENCY_OPTIONS: Option[] = CURRENCIES.map((c) => ({ value: c, label: c, hint: COUNTRIES.filter((x) => x.currency === c).map((x) => x.name).join(", ") }));
+/** Styled dropdown used for filters and currency pickers. Pass value/onChange, or name/defaultValue inside a form. */
+function Pick({ options, label, value, onChange, name, defaultValue, id, className = "", dark = false }: { options: Option[]; label?: string; value?: string; onChange?: (v: string) => void; name?: string; defaultValue?: string; id?: string; className?: string; dark?: boolean }) {
+  return (
+    <Select {...(value !== undefined ? { value } : {})} {...(onChange ? { onValueChange: onChange } : {})} {...(name ? { name } : {})} {...(defaultValue !== undefined ? { defaultValue } : {})}>
+      <SelectTrigger {...(id ? { id } : {})} {...(label ? { "aria-label": label } : {})}
+        className={`h-10 gap-2 rounded-[6px] [&_[data-hint]]:hidden px-3 text-sm font-medium shadow-none transition-colors focus:ring-2 focus:ring-ring ${dark ? "border-ink-foreground/25 bg-ink-foreground/10 text-ink-foreground hover:bg-ink-foreground/15" : "border-input bg-card text-foreground hover:bg-muted"} ${className}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="max-h-72 rounded-[8px] border-border p-1 shadow-soft">
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value} textValue={o.label} className="cursor-pointer rounded-[6px] py-2 pl-2.5 pr-8 text-sm focus:bg-secondary focus:text-foreground">
+            <span className="font-medium">{o.label}</span>{o.hint && <span data-hint className="ml-2 text-xs text-muted-foreground">{o.hint}</span>}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function useWallets() {
   return useQuery({
     queryKey: ["wallets"],
@@ -88,6 +110,8 @@ function AddWallet() {
   const [open, setOpen] = useState(false);
   const have = new Set(useBalances().map(([c]) => c));
   const options = CURRENCIES.filter((c) => !have.has(c));
+  const [picked, setPicked] = useState("");
+  const currency = options.includes(picked) ? picked : (options[0] ?? "");
   const add = useMutation({
     mutationFn: async (currency: string) => {
       const { error } = await supabase.from("wallets").insert({ currency });
@@ -106,14 +130,12 @@ function AddWallet() {
           {options.length === 0 ? <p className="text-sm text-muted-foreground">You already have a wallet in every available currency.</p> : (
             <form className="space-y-4" onSubmit={(e) => {
               e.preventDefault();
-              const c = z.string().regex(/^[A-Z]{3}$/).safeParse(new FormData(e.currentTarget).get("currency"));
+              const c = z.string().regex(/^[A-Z]{3}$/).safeParse(currency);
               if (!c.success) { toast.error("Choose a currency"); return; }
               add.mutate(c.data);
             }}>
               <div><label className="text-xs text-muted-foreground" htmlFor="w-currency">Currency</label>
-                <select id="w-currency" name="currency" className={input}>
-                  {options.map((c) => <option key={c} value={c}>{c} — {COUNTRIES.filter((x) => x.currency === c).map((x) => x.name).join(", ")}</option>)}
-                </select></div>
+                <Pick id="w-currency" label="Currency" value={currency} onChange={setPicked} options={CURRENCY_OPTIONS.filter((o) => options.includes(o.value))} className="mt-1 w-full" /></div>
               <Button type="submit" disabled={add.isPending} className="w-full rounded-[6px]">{add.isPending ? "Adding…" : "Add"}</Button>
             </form>
           )}
@@ -246,21 +268,15 @@ function Transactions() {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const field = "rounded-[6px] border border-input bg-card px-2.5 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring";
+  const field = "h-10 rounded-[6px] border border-input bg-card px-2.5 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring";
   const lab = "grid gap-1 text-xs text-muted-foreground";
   return (
     <div className={card + " min-w-0"}>
       <div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
         <label className={lab}>From<input type="date" value={f.from ?? ""} max={f.to || undefined} onChange={(e) => set("from", e.target.value)} className={field} /></label>
         <label className={lab}>To<input type="date" value={f.to ?? ""} min={f.from || undefined} onChange={(e) => set("to", e.target.value)} className={field} /></label>
-        <label className={lab}>Type
-          <select value={f.type ?? "all"} onChange={(e) => set("type", e.target.value)} className={field}>
-            <option value="all">All types</option><option value="payin">Pay-ins</option><option value="payout">Payouts</option><option value="withdraw">Withdrawals</option>
-          </select></label>
-        <label className={lab}>Status
-          <select value={f.status ?? "all"} onChange={(e) => set("status", e.target.value)} className={field}>
-            <option value="all">All statuses</option>{statuses.map((s) => <option key={s} value={s} className="capitalize">{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
-          </select></label>
+        <div className={lab}>Type<Pick label="Type" value={f.type ?? "all"} onChange={(v) => set("type", v)} className="min-w-36" options={[{ value: "all", label: "All types" }, { value: "payin", label: "Pay-ins" }, { value: "payout", label: "Payouts" }, { value: "withdraw", label: "Withdrawals" }]} /></div>
+        <div className={lab}>Status<Pick label="Status" value={f.status ?? "all"} onChange={(v) => set("status", v)} className="min-w-36" options={[{ value: "all", label: "All statuses" }, ...statuses.map((x) => ({ value: x, label: x.charAt(0).toUpperCase() + x.slice(1) }))]} /></div>
         {filtered && <Button asChild variant="ghost" size="sm"><Link to="/dashboard" search={{ tab: "transactions" }}>Clear filters</Link></Button>}
         <Button size="sm" variant="outline" className="rounded-[6px] text-foreground sm:ml-auto" disabled={rows.length === 0} onClick={exportCsv}><Download />Export</Button>
       </div>
@@ -405,10 +421,7 @@ function Overview({ verified }: { verified: boolean }) {
             <div className="min-w-0">
               <p className="break-words text-3xl font-semibold">{fmt(totalIn(balances, cur), cur)}</p>
             </div>
-            <select aria-label="Display currency" value={cur} onChange={(e) => navigate({ to: ".", replace: true, search: (prev) => ({ ...prev, cur: e.target.value }) })}
-              className="rounded-[6px] border border-ink-foreground/30 bg-ink px-2 py-1.5 text-sm font-medium text-ink-foreground outline-hidden focus:ring-2 focus:ring-ring">
-              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            <Pick dark label="Display currency" value={cur} onChange={(v) => navigate({ to: ".", replace: true, search: (prev) => ({ ...prev, cur: v }) })} options={CURRENCY_OPTIONS} className="w-24" />
           </div>
           <WalletActions verified={verified} />
         </section>
@@ -548,11 +561,11 @@ function Exchange() {
       <h2 className="font-semibold">Currency exchange</h2>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <input type="number" className={input} value={amt} onChange={(e) => setAmt(Number(e.target.value) || 0)} aria-label="Amount to convert" />
-        <select className={input} value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From currency">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+        <Pick label="From currency" value={from} onChange={setFrom} options={CURRENCY_OPTIONS} className="h-full w-24" />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
         <div className="rounded-[6px] bg-secondary px-3 py-2.5 text-lg font-semibold">{fmt(out, to)}</div>
-        <select className={input} value={to} onChange={(e) => setTo(e.target.value)} aria-label="To currency">{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
+        <Pick label="To currency" value={to} onChange={setTo} options={CURRENCY_OPTIONS} className="h-full w-24" />
       </div>
       <p className="text-xs text-muted-foreground">Indicative sandbox rate: 1 {from} = {((RATES[to] ?? 1) / (RATES[from] ?? 1)).toFixed(4)} {to}</p>
     </div>
@@ -619,7 +632,7 @@ function Links() {
       }}>
         <div className="min-w-40 flex-1"><label className="text-xs text-muted-foreground">What is it for?</label><input name="title" placeholder="e.g. Consultation fee" className={input} /></div>
         <div className="w-32"><label className="text-xs text-muted-foreground">Amount</label><input name="amount" type="number" step="0.01" className={input} /></div>
-        <div className="w-24"><label className="text-xs text-muted-foreground">Currency</label><select name="currency" className={input}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+        <div className="w-24"><p className="text-xs text-muted-foreground">Currency</p><Pick name="currency" label="Currency" defaultValue={CURRENCIES[0] ?? "USD"} options={CURRENCY_OPTIONS} className="h-[42px] w-full" /></div>
         <button className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Create link</button>
       </form>
       <div className={card}>
