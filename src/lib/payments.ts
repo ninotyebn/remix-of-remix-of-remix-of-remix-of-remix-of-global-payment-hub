@@ -67,3 +67,16 @@ export function transactionsCsv(rows: TxLike[]): string {
   const lines = rows.map((t) => [t.id, t.reference, new Date(t.created_at).toISOString(), t.kind, t.status, Number(t.amount), t.currency, t.method, t.counterparty].map(cell).join(","));
   return [head.join(","), ...lines].join("\r\n");
 }
+
+// Indicative sandbox rates, units per 1 USD.
+export const RATES: Record<string, number> = { USD: 1, EUR: 0.92, GBP: 0.79, KES: 129, TZS: 2600, UGX: 3700, RWF: 1350, NGN: 1550, GHS: 15.5, ZAR: 18.2, ZMW: 26 };
+
+/** Converts an amount between currencies through USD; unknown currencies convert 1:1 with USD. */
+export function convert(amount: number, from: string, to: string): number {
+  return (amount / (RATES[from] ?? 1)) * (RATES[to] ?? 1);
+}
+
+/** Sum of all wallet balances expressed in one currency. */
+export function totalIn(balances: [string, number][], currency: string): number {
+  return balances.reduce((sum, [c, v]) => sum + convert(v, c, currency), 0);
+}

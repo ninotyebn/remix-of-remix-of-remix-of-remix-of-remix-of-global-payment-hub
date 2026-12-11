@@ -7,12 +7,12 @@ import {
   Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Snowflake, FlaskConical, Download,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { COUNTRIES, CURRENCIES, canMoveMoneyOut, filterTransactions, fmt, transactionsCsv, walletBalances } from "@/lib/payments";
+import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, totalIn, transactionsCsv, walletBalances } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional() }),
+  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional() }),
   head: () => ({ meta: [
     { title: "Dashboard — Livra Payment" },
     { name: "description", content: "Manage your Livra Payment balances, pay-ins, payouts and virtual cards." },
@@ -377,6 +377,9 @@ function WalletActions({ verified }: { verified: boolean }) {
 }
 
 function Overview({ verified }: { verified: boolean }) {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const cur = search.cur && CURRENCIES.includes(search.cur) ? search.cur : "USD";
   const tx = useTx();
   const cards = useQuery({ queryKey: ["cards"], queryFn: async () => {
     const { data, error } = await supabase.from("virtual_cards").select("*").order("created_at");
@@ -398,8 +401,15 @@ function Overview({ verified }: { verified: boolean }) {
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)]">
         <section aria-label="Balance summary" className="min-w-0 rounded-[8px] border border-border bg-ink p-5 text-ink-foreground">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-medium opacity-80">Wallet balance</h2><Wallet className="h-5 w-5 shrink-0" /></div>
-          <div className="mt-4 min-h-16 space-y-1">
-            {balances.map(([c, v]) => <p key={c} className="break-words text-3xl font-semibold">{fmt(v, c)}</p>)}
+          <div className="mt-4 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+            <div className="min-w-0">
+              <p className="break-words text-3xl font-semibold">{fmt(totalIn(balances, cur), cur)}</p>
+              <p className="mt-1 text-xs opacity-70">{balances.some(([c]) => c !== cur) ? `All wallets converted to ${cur} at indicative sandbox rates` : "Total across your wallets"}</p>
+            </div>
+            <select aria-label="Display currency" value={cur} onChange={(e) => navigate({ to: ".", replace: true, search: (prev) => ({ ...prev, cur: e.target.value }) })}
+              className="rounded-[6px] border border-ink-foreground/30 bg-ink px-2 py-1.5 text-sm font-medium text-ink-foreground outline-hidden focus:ring-2 focus:ring-ring">
+              {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
           </div>
           <WalletActions verified={verified} />
         </section>
@@ -531,8 +541,6 @@ function Locked({ what }: { what: string }) {
   );
 }
 
-// Indicative sandbox rates, units per 1 USD.
-const RATES: Record<string, number> = { USD: 1, EUR: 0.92, GBP: 0.79, KES: 129, TZS: 2600, UGX: 3700, RWF: 1350, NGN: 1550, GHS: 15.5, ZAR: 18.2, ZMW: 26 };
 function Exchange() {
   const [from, setFrom] = useState("USD"); const [to, setTo] = useState("KES"); const [amt, setAmt] = useState(100);
   const out = (amt / (RATES[from] ?? 1)) * (RATES[to] ?? 1);

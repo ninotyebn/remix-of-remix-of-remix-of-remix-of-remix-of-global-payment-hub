@@ -37,3 +37,13 @@ describe("transaction filters", () => {
     expect(csv[2]).toContain('"Doe, ""J"""');
   });
 });
+
+import { totalIn } from "@/lib/payments";
+
+describe("overview balance", () => {
+  it("shows all wallets as one total converted to the chosen currency", () => {
+    const wallets: [string, number][] = [["USD", 100], ["KES", 12900]];
+    expect(totalIn(wallets, "USD")).toBeCloseTo(200);
+    expect(totalIn(wallets, "KES")).toBeCloseTo(25800);
+  });
+});
