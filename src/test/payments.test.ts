@@ -84,3 +84,13 @@ describe("mergePriceList", () => {
     expect(rows.find((r) => r.provider === "Safaricom" && r.face === 50)?.price).toBe(50);
   });
 });
+
+import { cardBackground } from "@/lib/cards";
+describe("cardBackground", () => {
+  it("uses upload, then colour, then template", () => {
+    expect(cardBackground({ template: "lime", color: "#111111", bg_image: "https://x/a.png" })).toContain("url(\"https://x/a.png\")");
+    expect(cardBackground({ template: "lime", color: "#111111" })).toBe("#111111");
+    expect(cardBackground({ template: "lime" })).toContain("#a3e635");
+    expect(cardBackground({ template: "nope" })).toContain("#3b2f9e");
+  });
+});

@@ -159,6 +159,7 @@ export type Database = {
       transactions: {
         Row: {
           amount: number
+          card_id: string | null
           counterparty: string | null
           created_at: string
           currency: string
@@ -172,6 +173,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount: number
+          card_id?: string | null
           counterparty?: string | null
           created_at?: string
           currency?: string
@@ -184,6 +186,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          card_id?: string | null
           counterparty?: string | null
           created_at?: string
           currency?: string
@@ -194,38 +197,58 @@ export type Database = {
           status?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "transactions_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "virtual_cards"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       virtual_cards: {
         Row: {
+          bg_image: string | null
+          color: string | null
           created_at: string
           currency: string
           frozen: boolean
           id: string
           label: string
           last4: string
+          logo_url: string | null
           spend_limit: number
+          template: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          bg_image?: string | null
+          color?: string | null
           created_at?: string
           currency?: string
           frozen?: boolean
           id?: string
           label: string
           last4?: string
+          logo_url?: string | null
           spend_limit?: number
+          template?: string
           user_id?: string
         }
         Update: {
+          bg_image?: string | null
+          color?: string | null
           created_at?: string
           currency?: string
           frozen?: boolean
           id?: string
           label?: string
           last4?: string
+          logo_url?: string | null
           spend_limit?: number
+          template?: string
           user_id?: string
         }
         Relationships: []

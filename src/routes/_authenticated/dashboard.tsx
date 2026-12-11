@@ -4,17 +4,18 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
-  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download,
+  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download, Palette, Upload,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { UTILITY_TYPES, utilitiesFor, mergePriceList } from "@/lib/payments";
+import { CARD_TEMPLATES, cardBackground } from "@/lib/cards";
+import { convert, UTILITY_TYPES, utilitiesFor, mergePriceList } from "@/lib/payments";
 import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, methodType, settlement, totalIn, transactionsCsv, walletBalances, type MethodType } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional(), view: z.string().optional(), ucountry: z.string().optional(), utype: z.string().optional() }),
+  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional(), view: z.string().optional(), ucountry: z.string().optional(), utype: z.string().optional(), card: z.string().optional() }),
   head: () => ({ meta: [
     { title: "Dashboard — Livra Payment" },
     { name: "description", content: "Manage your Livra Payment balances, pay-ins, payouts and virtual cards." },
@@ -182,6 +183,14 @@ function Dashboard() {
                 className={`flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-sm ${tab === t.id ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-secondary"}`}>
                 <t.icon className="h-4 w-4" />{t.label}
               </Link>
+              {t.id === "cards" && tab === "cards" && (
+                <div className="ml-5 mt-0.5 space-y-0.5 border-l border-border pl-2">
+                  {CARD_VIEWS.map(([v, l]) => (
+                    <Link key={v} to="/dashboard" search={{ tab: "cards", view: v }}
+                      className={`block rounded-[6px] px-3 py-1.5 text-sm ${(search.view ?? "overview") === v || (v === "list" && (search.view === "details" || search.view === "edit")) ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{l}</Link>
+                  ))}
+                </div>
+              )}
               {t.id === "utilities" && tab === "utilities" && (
                 <div className="ml-5 mt-0.5 space-y-0.5 border-l border-border pl-2">
                   {UTIL_VIEWS.map(([v, l]) => (
@@ -923,43 +932,201 @@ function Exchange() {
   );
 }
 
+const CARD_VIEWS = [["overview", "Overview"], ["list", "Cards"]] as const;
+type VCard = { id: string; label: string; last4: string; spend_limit: number; currency: string; frozen: boolean; template: string; color: string | null; bg_image: string | null; logo_url: string | null; created_at: string };
+
+function useCards() {
+  return useQuery({ queryKey: ["cards"], queryFn: async () => { const { data, error } = await supabase.from("virtual_cards").select("*").order("created_at"); if (error) throw error; return (data ?? []) as VCard[]; } });
+}
+
+function CardFace({ c, big = false }: { c: Pick<VCard, "label" | "last4" | "spend_limit" | "currency" | "frozen" | "template" | "color" | "bg_image" | "logo_url">; big?: boolean }) {
+  return (
+    <div style={{ background: cardBackground(c) }} className={`relative aspect-[1.586] w-full overflow-hidden rounded-[10px] text-white shadow-md ${big ? "p-6" : "p-4"} ${c.frozen ? "opacity-60 grayscale" : ""}`}>
+      <div className="absolute inset-0 bg-black/15" />
+      <div className="relative flex h-full flex-col justify-between">
+        <div className="flex items-start justify-between gap-2">
+          {c.logo_url ? <img src={c.logo_url} alt="Card logo" className={`${big ? "h-9" : "h-7"} max-w-[45%] object-contain`} /> : <span className="text-sm font-bold">LIVRA</span>}
+          <span className="text-xs font-semibold opacity-90">{c.frozen ? "FROZEN" : "VISA"}</span>
+        </div>
+        <p className={`font-mono tracking-widest ${big ? "text-xl" : "text-sm"}`}>•••• •••• •••• {c.last4}</p>
+        <div className="flex items-end justify-between text-xs"><span className="truncate">{c.label}</span><span>Limit {fmt(Number(c.spend_limit), c.currency)}</span></div>
+      </div>
+    </div>
+  );
+}
+
 function Cards() {
+  const search = Route.useSearch();
+  const view = search.view ?? "overview";
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-1.5 md:hidden">
+        {CARD_VIEWS.map(([v, l]) => <Link key={v} to="/dashboard" search={{ tab: "cards", view: v }} className={`rounded-full px-3 py-1.5 text-xs ${view === v ? "bg-primary text-primary-foreground" : "bg-card"}`}>{l}</Link>)}
+      </div>
+      {view === "details" && search.card ? <CardDetails id={search.card} /> : view === "edit" && search.card ? <CardEdit id={search.card} /> : view === "list" ? <CardList /> : <CardsOverview />}
+    </div>
+  );
+}
+
+function IssueCard() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["cards"], queryFn: async () => { const { data, error } = await supabase.from("virtual_cards").select("*").order("created_at"); if (error) throw error; return data ?? []; } });
   const create = useMutation({
     mutationFn: async (v: { label: string; spend_limit: number }) => { const { error } = await supabase.from("virtual_cards").insert(v); if (error) throw error; },
     onSuccess: () => { toast.success("Virtual card issued"); qc.invalidateQueries({ queryKey: ["cards"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
-  const freeze = useMutation({
-    mutationFn: async (v: { id: string; frozen: boolean }) => { const { error } = await supabase.from("virtual_cards").update({ frozen: v.frozen }).eq("id", v.id); if (error) throw error; },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["cards"] }),
-  });
+  return (
+    <form className={card + " flex flex-wrap items-end gap-2"} onSubmit={(e) => {
+      e.preventDefault();
+      const p = z.object({ label: z.string().trim().min(2).max(40), spend_limit: z.coerce.number().positive().max(100000) }).safeParse(Object.fromEntries(new FormData(e.currentTarget)));
+      if (!p.success) { toast.error("Enter a card name and limit"); return; }
+      create.mutate(p.data); e.currentTarget.reset();
+    }}>
+      <div className="min-w-40 flex-1"><label className="text-xs text-muted-foreground" htmlFor="c-label">Card name</label><input id="c-label" name="label" placeholder="e.g. Online shopping" className={input} /></div>
+      <div className="w-36"><label className="text-xs text-muted-foreground" htmlFor="c-limit">Limit (USD)</label><input id="c-limit" name="spend_limit" type="number" defaultValue={500} className={input} /></div>
+      <button className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Issue card</button>
+    </form>
+  );
+}
+
+function CardsOverview() {
+  const q = useCards();
+  const list = q.data ?? [];
+  const spent = useQuery({ queryKey: ["card-tx"], queryFn: async () => { const { data, error } = await supabase.from("transactions").select("amount,currency,card_id").not("card_id", "is", null); if (error) throw error; return data ?? []; } });
+  const total = (spent.data ?? []).reduce((s, t) => s + convert(Number(t.amount), t.currency, "USD"), 0);
+  const stats = [
+    { label: "Cards", value: String(list.length) },
+    { label: "Active", value: String(list.filter((c) => !c.frozen).length) },
+    { label: "Frozen", value: String(list.filter((c) => c.frozen).length) },
+    { label: "Card spend", value: fmt(total, "USD") },
+  ];
   return (
     <div className="space-y-4">
-      <form className={card + " flex flex-wrap items-end gap-2"} onSubmit={(e) => {
-        e.preventDefault();
-        const f = new FormData(e.currentTarget);
-        const p = z.object({ label: z.string().trim().min(2).max(40), spend_limit: z.coerce.number().positive().max(100000) }).safeParse(Object.fromEntries(f));
-        if (!p.success) { toast.error("Enter a card name and limit"); return; }
-        create.mutate(p.data); e.currentTarget.reset();
-      }}>
-        <div className="min-w-40 flex-1"><label className="text-xs text-muted-foreground">Card name</label><input name="label" placeholder="e.g. Online shopping" className={input} /></div>
-        <div className="w-36"><label className="text-xs text-muted-foreground">Limit (USD)</label><input name="spend_limit" type="number" defaultValue={500} className={input} /></div>
-        <button className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Issue card</button>
-      </form>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {(q.data ?? []).map((c) => (
-          <div key={c.id} className={`rounded-[8px] p-5 text-primary-foreground ${c.frozen ? "bg-ink opacity-70" : "bg-card-gradient"}`}>
-            <div className="flex justify-between text-xs opacity-80"><span>{c.label}</span><span>VISA</span></div>
-            <p className="mt-7 font-mono tracking-widest">•••• •••• •••• {c.last4}</p>
-            <div className="mt-4 flex items-center justify-between text-xs">
-              <span>Limit {fmt(Number(c.spend_limit), c.currency)}</span>
-              <button onClick={() => freeze.mutate({ id: c.id, frozen: !c.frozen })} className="inline-flex items-center gap-1 rounded-full bg-card/20 px-2.5 py-1"><Snowflake className="h-3 w-3" />{c.frozen ? "Unfreeze" : "Freeze"}</button>
-            </div>
-          </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map((s) => <div key={s.label} className={card}><p className="text-xs text-muted-foreground">{s.label}</p><p className="mt-1 text-xl font-semibold">{s.value}</p></div>)}
+      </div>
+      <IssueCard />
+      <div className={card}>
+        <div className="flex items-center justify-between"><h2 className="font-semibold">Recent cards</h2><Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-sm text-primary">View all</Link></div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {list.slice(-3).reverse().map((c) => <Link key={c.id} to="/dashboard" search={{ tab: "cards", view: "details", card: c.id }} aria-label={`Open ${c.label}`}><CardFace c={c} /></Link>)}
+          {list.length === 0 && <p className="text-sm text-muted-foreground">No cards yet. Issue one for online shopping and subscriptions.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CardList() {
+  const list = useCards().data ?? [];
+  return (
+    <div className={card}>
+      <h2 className="font-semibold">All cards</h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {list.map((c) => (
+          <Link key={c.id} to="/dashboard" search={{ tab: "cards", view: "details", card: c.id }} aria-label={`Open ${c.label}`} className="block space-y-1.5">
+            <CardFace c={c} />
+            <p className="flex justify-between text-xs text-muted-foreground"><span>{c.label}</span><span>{c.frozen ? "Frozen" : "Active"}</span></p>
+          </Link>
         ))}
-        {q.data?.length === 0 && <p className="text-sm text-muted-foreground">No cards yet. Issue one for online shopping and subscriptions.</p>}
+        {list.length === 0 && <p className="text-sm text-muted-foreground">No cards yet. <Link to="/dashboard" search={{ tab: "cards", view: "overview" }} className="text-primary underline">Issue a card</Link></p>}
+      </div>
+    </div>
+  );
+}
+
+function CardDetails({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const q = useCards();
+  const c = (q.data ?? []).find((x) => x.id === id);
+  const tx = useQuery({ queryKey: ["card-tx", id], queryFn: async () => { const { data, error } = await supabase.from("transactions").select("id,kind,method,amount,currency,counterparty,status,reference,created_at").eq("card_id", id).order("created_at", { ascending: false }); if (error) throw error; return data ?? []; } });
+  const freeze = useMutation({
+    mutationFn: async (v: { frozen: boolean }) => { const { error } = await supabase.from("virtual_cards").update({ frozen: v.frozen }).eq("id", id); if (error) throw error; },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["cards"] }),
+  });
+  if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!c) return <p className={card + " text-sm"}>Card not found. <Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-primary underline">Back to cards</Link></p>;
+  const rows: [string, string][] = [["Card name", c.label], ["Number", `•••• •••• •••• ${c.last4}`], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="space-y-3">
+        <Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-sm text-muted-foreground hover:text-foreground">← All cards</Link>
+        <CardFace c={c} big />
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" className="rounded-[6px]" onClick={() => freeze.mutate({ frozen: !c.frozen })}><Snowflake className="h-4 w-4" />{c.frozen ? "Unfreeze" : "Freeze"}</Button>
+          <Button asChild className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "cards", view: "edit", card: c.id }}><Palette className="h-4 w-4" />Edit design</Link></Button>
+        </div>
+        <dl className={card + " space-y-2 text-sm"}>{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>
+      </div>
+      <div className={card}><h2 className="font-semibold">Card transactions</h2><div className="mt-3"><TxTable rows={tx.data ?? []} empty="No purchases on this card yet." /></div></div>
+    </div>
+  );
+}
+
+function CardEdit({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const c = (useCards().data ?? []).find((x) => x.id === id);
+  const [d, setD] = useState<{ template: string; color: string | null; bg_image: string | null; logo_url: string | null } | null>(null);
+  const [busy, setBusy] = useState("");
+  const design = d ?? (c ? { template: c.template, color: c.color, bg_image: c.bg_image, logo_url: c.logo_url } : null);
+  const save = useMutation({
+    mutationFn: async () => { if (!design) return; const { error } = await supabase.from("virtual_cards").update(design).eq("id", id); if (error) throw error; },
+    onSuccess: () => { toast.success("Card design saved"); qc.invalidateQueries({ queryKey: ["cards"] }); navigate({ to: "/dashboard", search: { tab: "cards", view: "details", card: id } }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  if (!c || !design) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  const set = (p: Partial<typeof design>) => setD({ ...design, ...p });
+
+  async function upload(kind: "bg_image" | "logo_url", file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024) { toast.error("Choose an image under 5 MB"); return; }
+    setBusy(kind);
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      const path = `${u.user?.id}/${id}/${kind}-${Date.now()}.${file.name.split(".").pop() ?? "png"}`;
+      const up = await supabase.storage.from("card-designs").upload(path, file, { contentType: file.type });
+      if (up.error) throw up.error;
+      const s = await supabase.storage.from("card-designs").createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+      if (s.error) throw s.error;
+      set({ [kind]: s.data.signedUrl });
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Upload failed"); }
+    setBusy("");
+  }
+
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="space-y-3">
+        <Link to="/dashboard" search={{ tab: "cards", view: "details", card: id }} className="text-sm text-muted-foreground hover:text-foreground">← Back to card</Link>
+        <CardFace c={{ ...c, ...design }} big />
+        <p className="text-xs text-muted-foreground">Preview. This design shows on the cards list and on the card details page.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" className="rounded-[6px]" onClick={() => setD(null)}>Reset</Button>
+          <Button className="rounded-[6px]" disabled={save.isPending || busy !== ""} onClick={() => save.mutate()}>{save.isPending ? "Saving…" : "Save design"}</Button>
+        </div>
+      </div>
+      <div className="space-y-4">
+        <div className={card}>
+          <h2 className="font-semibold">Templates</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {CARD_TEMPLATES.map((t) => (
+              <button key={t.id} type="button" onClick={() => set({ template: t.id, color: null, bg_image: null })} aria-pressed={design.template === t.id && !design.color && !design.bg_image}
+                className={`rounded-[8px] border-2 p-1 text-left text-xs ${design.template === t.id && !design.color && !design.bg_image ? "border-primary" : "border-transparent"}`}>
+                <span style={{ background: t.bg }} className="block aspect-[1.586] w-full rounded-[6px]" /><span className="mt-1 block px-1">{t.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className={card + " grid gap-4 sm:grid-cols-3"}>
+          <div><p className="text-sm font-semibold">Colour</p>
+            <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground"><input type="color" aria-label="Card colour" value={design.color ?? "#3b2f9e"} onChange={(e) => set({ color: e.target.value, bg_image: null })} className="h-10 w-14 cursor-pointer rounded-[6px] border border-input bg-card" />{design.color ?? "Template colour"}</label></div>
+          <div><p className="text-sm font-semibold">Background image</p>
+            <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-[6px] bg-secondary px-3 py-2 text-sm"><Upload className="h-4 w-4" />{busy === "bg_image" ? "Uploading…" : "Upload background"}<input type="file" accept="image/*" className="sr-only" onChange={(e) => upload("bg_image", e.target.files?.[0])} /></label>
+            {design.bg_image && <button type="button" onClick={() => set({ bg_image: null })} className="mt-1 block text-xs text-destructive">Remove background</button>}</div>
+          <div><p className="text-sm font-semibold">Logo</p>
+            <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-[6px] bg-secondary px-3 py-2 text-sm"><Upload className="h-4 w-4" />{busy === "logo_url" ? "Uploading…" : "Upload logo"}<input type="file" accept="image/*" className="sr-only" onChange={(e) => upload("logo_url", e.target.files?.[0])} /></label>
+            {design.logo_url && <button type="button" onClick={() => set({ logo_url: null })} className="mt-1 block text-xs text-destructive">Remove logo</button>}</div>
+        </div>
       </div>
     </div>
   );
