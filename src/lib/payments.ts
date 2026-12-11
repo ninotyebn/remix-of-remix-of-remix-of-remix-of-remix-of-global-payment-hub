@@ -16,7 +16,7 @@ export const COUNTRIES: Country[] = [
 
 export const CURRENCIES = Array.from(new Set(COUNTRIES.map((c) => c.currency)));
 
-/** Payouts and withdrawals need a verified account; pay-ins work in sandbox for everyone. */
+/** Payouts and withdrawals need a verified account; pay-ins work for everyone. */
 export function canMoveMoneyOut(status: string | null | undefined): boolean {
   return status === "verified";
 }
@@ -71,7 +71,7 @@ export function transactionsCsv(rows: TxLike[]): string {
   return [head.join(","), ...lines].join("\r\n");
 }
 
-// Indicative sandbox rates, units per 1 USD.
+// Indicative rates, units per 1 USD.
 export const RATES: Record<string, number> = { USD: 1, EUR: 0.92, GBP: 0.79, KES: 129, TZS: 2600, UGX: 3700, RWF: 1350, NGN: 1550, GHS: 15.5, ZAR: 18.2, ZMW: 26 };
 
 /** Converts an amount between currencies through USD; unknown currencies convert 1:1 with USD. */
@@ -106,7 +106,7 @@ export function settlement(kind: string, method: string): { status: "successful"
 }
 
 export const UTILITY_TYPES = ["Airtime", "Electricity", "Water", "TV", "Internet"] as const;
-/** Bill providers per country and utility type (sandbox catalogue). */
+/** Bill providers per country and utility type (sample catalogue). */
 export const UTILITIES: Record<string, Partial<Record<(typeof UTILITY_TYPES)[number], string[]>>> = {
   KE: { Airtime: ["Safaricom", "Airtel KE", "Telkom"], Electricity: ["KPLC Prepaid", "KPLC Postpaid"], Water: ["Nairobi Water"], TV: ["DStv", "GOtv", "StarTimes", "Zuku"], Internet: ["Safaricom Home", "Zuku Fibre"] },
   TZ: { Airtime: ["Vodacom", "Tigo", "Airtel TZ"], Electricity: ["TANESCO LUKU"], Water: ["DAWASA"], TV: ["DStv", "Azam TV"] },
@@ -124,7 +124,7 @@ export function utilitiesFor(country: string, type?: string): { type: string; pr
   return type && type !== "all" ? all.filter((u) => u.type === type) : all;
 }
 
-/** Standard sandbox price list per country: [type, provider, value]; price defaults to face value. */
+/** Standard price list per country: [type, provider, value]; price defaults to face value. */
 export const STANDARD_PRICES: Record<string, [string, string, number][]> = {
   KE: [["Airtime", "Safaricom", 50], ["Airtime", "Safaricom", 100], ["Airtime", "Airtel KE", 100], ["Electricity", "KPLC Prepaid", 500], ["TV", "DStv", 2500], ["TV", "GOtv", 1100]],
   TZ: [["Airtime", "Vodacom", 1000], ["Electricity", "TANESCO LUKU", 10000], ["TV", "Azam TV", 19000]],

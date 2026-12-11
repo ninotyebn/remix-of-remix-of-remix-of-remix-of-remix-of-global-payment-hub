@@ -1,3 +1,10 @@
+# Developer, team and settings
+- [x] Developer: pre-created API key with confirmed rotate, webhooks, API docs page.
+- [x] Settings: business profile with logo, team with roles and access, security, verification.
+- [x] Sidebar account box, "Welcome back" header, sandbox wording removed, withdraw asks for verification on submit.
+- [ ] Team members signing in to the business account with their allowed sections (waits on owner go-ahead).
+- [ ] Live API and webhook deliveries (waits on a connected payment provider).
+
 # Card funding
 - [x] Add card-details Top up and Pull out to balance dialogs.
 - [x] Keep card and wallet balances synchronized with secure transfers.

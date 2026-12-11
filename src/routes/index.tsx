@@ -58,7 +58,7 @@ function Home() {
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link to="/auth" search={{ mode: "signup" }} className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground">
-                  Open free sandbox <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-ink-foreground"><ArrowRight className="h-3.5 w-3.5" /></span>
+                  Open free account <span className="grid h-6 w-6 place-items-center rounded-full bg-ink text-ink-foreground"><ArrowRight className="h-3.5 w-3.5" /></span>
                 </Link>
                 <a href="#solutions" className="rounded-full bg-card/70 px-5 py-3 text-sm font-medium">See solutions</a>
               </div>
@@ -155,7 +155,7 @@ function Home() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-accent">Developers</p>
             <h2 className="mt-3 text-3xl font-semibold">One API. Every rail.</h2>
-            <p className="mt-3 text-sm opacity-70">Test everything in the sandbox, then go live after verification. Webhooks, refunds and reconciliation built in.</p>
+            <p className="mt-3 text-sm opacity-70">Start collecting payments right away; verify to unlock payouts. Webhooks, refunds and reconciliation built in.</p>
             <ul className="mt-5 space-y-2 text-sm">
               {[[Receipt, "Instant receipts & webhooks"], [ShieldCheck, "PCI-DSS & KYC compliance"], [Repeat, "Automatic FX & settlement"]].map(([I, t]) => {
                 const Icon = I as typeof Receipt;
@@ -180,7 +180,7 @@ function Home() {
         <div className="bg-hero flex flex-col items-start justify-between gap-6 rounded-[2rem] p-8 sm:flex-row sm:items-center">
           <div>
             <h2 className="text-2xl font-semibold sm:text-3xl">Ready to accept payments <span className="text-primary">everywhere?</span></h2>
-            <p className="mt-2 text-sm text-secondary-foreground">Start in sandbox today. Verify to unlock payouts and withdrawals.</p>
+            <p className="mt-2 text-sm text-secondary-foreground">Start collecting payments today. Verify to unlock payouts and withdrawals.</p>
           </div>
           <Link to="/auth" search={{ mode: "signup" }} className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold text-accent-foreground">Sign up free <ArrowRight className="h-4 w-4" /></Link>
         </div>

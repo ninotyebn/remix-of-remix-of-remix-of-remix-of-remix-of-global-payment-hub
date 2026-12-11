@@ -64,7 +64,7 @@ function PayPage() {
               <ul className="mt-3 max-h-40 space-y-1 overflow-auto text-sm">{link.content.files.map((f, i) => <li key={i} className="flex items-center gap-2 truncate opacity-90"><Lock className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></li>)}</ul>
             </div>
           )}
-          <p className="mt-8 flex items-center gap-2 text-xs opacity-80"><ShieldCheck className="h-4 w-4" />Secured by Livra Payment · Sandbox</p>
+          <p className="mt-8 flex items-center gap-2 text-xs opacity-80"><ShieldCheck className="h-4 w-4" />Secured by Livra Payment</p>
         </section>
 
         <section className="rounded-3xl bg-card p-6 sm:p-8">
@@ -104,7 +104,6 @@ function PayPage() {
               {method && <label className="block text-sm">{accountLabel}<input name="account" required inputMode={type === "card" || type === "mobile" ? "numeric" : "text"} maxLength={type === "card" ? 4 : 60} className="mt-1 w-full rounded-[6px] border border-input bg-background px-3 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring" /></label>}
               {err && <p className="text-sm text-destructive">{err}</p>}
               <button disabled={busy} className="w-full rounded-full bg-primary px-5 py-3.5 text-base font-semibold text-primary-foreground disabled:opacity-60">{busy ? "Processing…" : `Pay ${fmt(link.amount, link.currency)}`}</button>
-              <p className="text-center text-xs text-muted-foreground">Sandbox payment — no real money moves.</p>
             </form>
           )}
         </section>

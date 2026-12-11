@@ -51,6 +51,34 @@ export type Database = {
         }
         Relationships: []
       }
+      api_keys: {
+        Row: {
+          created_at: string
+          publishable_key: string
+          rotated_at: string
+          secret_hash: string
+          secret_hint: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          publishable_key: string
+          rotated_at?: string
+          secret_hash: string
+          secret_hint: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          publishable_key?: string
+          rotated_at?: string
+          secret_hash?: string
+          secret_hint?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       bills: {
         Row: {
           account_ref: string | null
@@ -236,8 +264,11 @@ export type Database = {
           created_at: string
           full_name: string | null
           id: string
+          logo_url: string | null
           phone: string | null
+          support_email: string | null
           verification_status: string
+          website: string | null
         }
         ComputedFields: never
         Insert: {
@@ -246,8 +277,11 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id: string
+          logo_url?: string | null
           phone?: string | null
+          support_email?: string | null
           verification_status?: string
+          website?: string | null
         }
         Update: {
           business_name?: string | null
@@ -255,8 +289,45 @@ export type Database = {
           created_at?: string
           full_name?: string | null
           id?: string
+          logo_url?: string | null
           phone?: string | null
+          support_email?: string | null
           verification_status?: string
+          website?: string | null
+        }
+        Relationships: []
+      }
+      team_members: {
+        Row: {
+          access: string[]
+          created_at: string
+          email: string
+          full_name: string
+          id: string
+          owner_id: string
+          role: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          access?: string[]
+          created_at?: string
+          email: string
+          full_name: string
+          id?: string
+          owner_id?: string
+          role: string
+          status?: string
+        }
+        Update: {
+          access?: string[]
+          created_at?: string
+          email?: string
+          full_name?: string
+          id?: string
+          owner_id?: string
+          role?: string
+          status?: string
         }
         Relationships: []
       }
@@ -406,11 +477,43 @@ export type Database = {
         }
         Relationships: []
       }
+      webhook_endpoints: {
+        Row: {
+          active: boolean
+          created_at: string
+          events: string[]
+          id: string
+          secret: string
+          url: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          events?: string[]
+          id?: string
+          secret?: string
+          url: string
+          user_id?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          events?: string[]
+          id?: string
+          secret?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      issue_api_key: { Args: { p_rotate?: boolean }; Returns: string }
       submit_verification: {
         Args: Record<PropertyKey, never>
         Returns: undefined

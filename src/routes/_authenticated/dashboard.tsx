@@ -4,9 +4,11 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
-  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download, Palette, Upload, FolderOpen, Link2,
+  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Smartphone, Landmark, Snowflake, Download, Palette, Upload, FolderOpen, Link2,
 } from "lucide-react";
 import { ContentLibrary, PaymentLinks } from "@/components/sell";
+import { Developer, DocsLink, SettingsView, StatusBadge } from "@/components/account";
+import { DEV_VIEWS, SETTINGS_VIEWS } from "@/lib/account";
 import { PhoneInput } from "@/components/phone-input";
 import { toE164 } from "@/lib/phone";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,6 +49,7 @@ const TABS = [
 ] as const;
 // Old links (?tab=payin etc.) map onto the new sections.
 const LEGACY: Record<string, [string, string?]> = { payin: ["deposit"], payout: ["balance", "send"], exchange: ["balance", "exchange"], verify: ["settings"] };
+const SUB_VIEWS: Record<string, readonly (readonly [string, string])[]> = { developer: DEV_VIEWS, settings: SETTINGS_VIEWS };
 
 type Tx = { id: string; kind: string; method: string; amount: number; currency: string; counterparty: string | null; status: string; reference: string; created_at: string; card_id?: string | null };
 
@@ -169,6 +172,9 @@ function Dashboard() {
   const verified = canMoveMoneyOut(p?.verification_status);
   const country = p?.country ?? "KE";
   const name = p?.full_name || p?.email || "";
+  const business = p?.business_name || name;
+  // Old ?tab=verify links open the verification page inside Settings.
+  const view = search.tab === "verify" ? "verification" : (search.view ?? "");
 
   async function signOut() {
     await supabase.auth.signOut();
@@ -197,6 +203,15 @@ function Dashboard() {
                   ))}
                 </div>
               )}
+              {SUB_VIEWS[t.id] && tab === t.id && (
+                <div className="ml-5 mt-0.5 space-y-0.5 border-l border-border pl-2">
+                  {(SUB_VIEWS[t.id] ?? []).map(([v, l], i) => (
+                    <Link key={v} to="/dashboard" search={{ tab: t.id, view: v }}
+                      className={`block rounded-[6px] px-3 py-1.5 text-sm ${view === v || (i === 0 && !(SUB_VIEWS[t.id] ?? []).some(([x]) => x === view)) ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{l}</Link>
+                  ))}
+                  {t.id === "developer" && <DocsLink />}
+                </div>
+              )}
               {t.id === "utilities" && tab === "utilities" && (
                 <div className="ml-5 mt-0.5 space-y-0.5 border-l border-border pl-2">
                   {UTIL_VIEWS.map(([v, l]) => (
@@ -208,31 +223,36 @@ function Dashboard() {
               </div>
             ))}
           </nav>
-          <div className="mt-auto rounded-[8px] bg-muted p-3">
+          <section aria-label="Account" className="mt-auto rounded-[8px] bg-ink p-3 text-ink-foreground">
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-sm font-semibold uppercase text-primary-foreground">{name.slice(0, 1) || "?"}</span>
+              <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-[6px] bg-primary text-sm font-semibold uppercase text-primary-foreground">
+                {p?.logo_url ? <img src={p.logo_url} alt="" className="h-full w-full object-cover" /> : (business.slice(0, 1) || "?")}
+              </span>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{name}</p>
-                <p className="truncate text-xs text-muted-foreground">{p?.business_name || p?.email}</p>
+                <p className="truncate text-sm font-semibold">{business}</p>
+                <p className="truncate text-xs opacity-70">{name}</p>
               </div>
             </div>
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <StatusBadge status={p?.verification_status ?? "unverified"} />
-              <button onClick={signOut} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs text-muted-foreground hover:bg-secondary"><LogOut className="h-3.5 w-3.5" />Sign out</button>
+            <div className="mt-3 flex items-center gap-1.5 text-xs">
+              <span className={`h-2 w-2 rounded-full ${verified ? "bg-success" : "bg-accent"}`} />
+              <span className="capitalize opacity-90">{p?.verification_status ?? "unverified"} account</span>
             </div>
-          </div>
+            <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-ink-foreground/15 pt-3">
+              <Link to="/dashboard" search={{ tab: "settings" }} className="inline-flex items-center justify-center gap-1.5 rounded-[6px] bg-ink-foreground/10 px-2 py-1.5 text-xs font-medium hover:bg-ink-foreground/20"><Settings className="h-3.5 w-3.5" />Settings</Link>
+              <button onClick={signOut} className="inline-flex items-center justify-center gap-1.5 rounded-[6px] bg-ink-foreground/10 px-2 py-1.5 text-xs font-medium hover:bg-ink-foreground/20"><LogOut className="h-3.5 w-3.5" />Sign out</button>
+            </div>
+          </section>
         </aside>
 
         <main className="min-w-0 flex-1">
           <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-card px-4 py-4 sm:px-6">
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">{p?.business_name || "Welcome back"}</p>
-              <h1 className="truncate text-lg font-semibold">{TABS.find((t) => t.id === tab)?.label ?? "Overview"}</h1>
+              <p className="truncate text-xs text-muted-foreground">{tab === "overview" ? "Welcome back" : business}</p>
+              <h1 className="truncate text-lg font-semibold">{tab === "overview" ? business : (TABS.find((t) => t.id === tab)?.label ?? "Overview")}</h1>
             </div>
             <div className="flex items-center gap-2">
               {tab === "balance" && <AddWallet />}
               {tab === "cards" && <IssueCard />}
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground"><FlaskConical className="h-3.5 w-3.5" />Sandbox</span>
               <button onClick={signOut} className="rounded-full p-2 text-muted-foreground md:hidden" aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
             </div>
           </header>
@@ -244,8 +264,8 @@ function Dashboard() {
           </div>
 
           {tab === "overview" && <Overview verified={verified} />}
-          {tab === "deposit" && <MoveMoney kind="payin" country={country} />}
-          {tab === "withdraw" && (verified ? <MoveMoney kind="withdraw" country={country} /> : <Locked what="Withdrawals" />)}
+          {tab === "deposit" && <MoveMoney kind="payin" country={country} verified={verified} />}
+          {tab === "withdraw" && <MoveMoney kind="withdraw" country={country} verified={verified} />}
           {tab === "balance" && <Balance action={action} verified={verified} country={country} />}
           {tab === "transactions" && <Transactions />}
           {tab === "methods" && <Methods country={country} />}
@@ -253,8 +273,8 @@ function Dashboard() {
           {tab === "cards" && <Cards />}
           {tab === "content" && <ContentLibrary folder={search.folder} />}
           {tab === "links" && <PaymentLinks />}
-          {tab === "developer" && <Developer userId={p?.id ?? ""} />}
-          {tab === "settings" && <SettingsView profile={p} />}
+          {tab === "developer" && <Developer view={view} />}
+          {tab === "settings" && <SettingsView profile={p} view={view} />}
           </div>
         </main>
       </div>
@@ -275,7 +295,7 @@ function Balance({ action, verified, country }: { action: string; verified: bool
           </div>
         ))}
       </div>
-      {action === "send" && (verified ? <MoveMoney kind="payout" country={country} /> : <Locked what="Payouts" />)}
+      {action === "send" && <MoveMoney kind="payout" country={country} verified={verified} />}
       {action === "exchange" && <Exchange />}
     </div>
   );
@@ -646,73 +666,6 @@ function UtilityHistory() {
   );
 }
 
-function Developer({ userId }: { userId: string }) {
-  const short = userId.replace(/-/g, "").slice(0, 24);
-  const keys = [["Publishable key", `pk_test_${short}`], ["Secret key", `sk_test_${"•".repeat(16)}${short.slice(-4)}`]] as const;
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className={card + " space-y-3"}>
-        <h2 className="font-semibold">Sandbox API keys</h2>
-        {keys.map(([label, v]) => (
-          <div key={label}>
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-[6px] bg-muted px-3 py-2">
-              <code className="truncate font-mono text-xs">{v}</code>
-              <button onClick={() => { navigator.clipboard.writeText(v); toast.success("Copied"); }} className="rounded-full bg-card p-1.5" aria-label={`Copy ${label}`}><Copy className="h-3.5 w-3.5" /></button>
-            </div>
-          </div>
-        ))}
-        <p className="text-xs text-muted-foreground">Test keys only. Live keys unlock after verification.</p>
-      </div>
-      <div className={card}>
-        <h2 className="font-semibold">Quick start</h2>
-        <pre className="mt-3 overflow-x-auto rounded-[6px] bg-ink p-4 font-mono text-xs text-primary-foreground">{`curl https://api.livrapayment.com/v1/payins \\
-  -H "Authorization: Bearer sk_test_..." \\
-  -d amount=4500 -d currency=KES \\
-  -d method=mpesa -d phone=+254712345678`}</pre>
-      </div>
-    </div>
-  );
-}
-
-type ProfileData = ReturnType<typeof useProfile>["data"];
-function SettingsView({ profile }: { profile: ProfileData }) {
-  const qc = useQueryClient();
-  const save = useMutation({
-    mutationFn: async (v: { full_name: string; business_name: string; country: string }) => {
-      const { error } = await supabase.from("profiles").update(v).eq("id", profile?.id ?? "");
-      if (error) throw error;
-    },
-    onSuccess: () => { toast.success("Profile saved"); qc.invalidateQueries({ queryKey: ["profile"] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  if (!profile) return null;
-  return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <form className={card + " space-y-3"} onSubmit={(e) => {
-        e.preventDefault();
-        const r = z.object({ full_name: z.string().trim().min(2).max(80), business_name: z.string().trim().max(80), country: z.string().min(2).max(2) }).safeParse(Object.fromEntries(new FormData(e.currentTarget)));
-        if (!r.success) { toast.error("Check your details"); return; }
-        save.mutate(r.data);
-      }}>
-        <h2 className="font-semibold">Account holder</h2>
-        <div><label className="text-xs text-muted-foreground" htmlFor="s-name">Full name</label><input id="s-name" name="full_name" defaultValue={profile.full_name ?? ""} className={input} /></div>
-        <div><label className="text-xs text-muted-foreground" htmlFor="s-biz">Business name</label><input id="s-biz" name="business_name" defaultValue={profile.business_name ?? ""} className={input} /></div>
-        <div><label className="text-xs text-muted-foreground" htmlFor="s-country">Country</label>
-          <select id="s-country" name="country" defaultValue={profile.country ?? "KE"} className={input}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></div>
-        <div><p className="text-xs text-muted-foreground">Email</p><p className="text-sm">{profile.email}</p></div>
-        <button disabled={save.isPending} className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-60">Save changes</button>
-      </form>
-      <Verify status={profile.verification_status ?? "unverified"} />
-    </div>
-  );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const cls = status === "verified" ? "bg-success text-primary-foreground" : status === "pending" ? "bg-secondary text-primary" : "bg-muted text-muted-foreground border border-border";
-  return <span className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${cls}`}>{status}</span>;
-}
-
 const card = "rounded-[8px] bg-card p-5";
 const input = "w-full rounded-[6px] border border-input bg-card px-3 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring";
 
@@ -720,7 +673,7 @@ function WalletActions({ verified }: { verified: boolean }) {
   return (
     <div className="mt-4 grid grid-cols-2 gap-2">
       <Button asChild size="sm" className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "deposit" }}><Plus />Deposit</Link></Button>
-      <Button asChild size="sm" variant="outline" className="rounded-[6px] text-foreground"><Link to="/dashboard" search={{ tab: "withdraw" }}>{verified ? <ArrowUpRight /> : <Lock />}Withdraw</Link></Button>
+      <Button asChild size="sm" variant="outline" className="rounded-[6px] text-foreground"><Link to="/dashboard" search={{ tab: "withdraw" }}><ArrowUpRight />Withdraw</Link></Button>
     </div>
   );
 }
@@ -778,7 +731,7 @@ function Overview({ verified }: { verified: boolean }) {
 
 function TxTable({ rows, empty }: { rows: Tx[]; empty?: string | undefined }) {
   const [selected, setSelected] = useState<Tx | null>(null);
-  if (rows.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">{empty ?? "No transactions yet. Try a sandbox pay-in."}</p>;
+  if (rows.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">{empty ?? "No transactions yet."}</p>;
   return (
     <>
       <div className="mt-3 overflow-x-auto">
@@ -833,8 +786,9 @@ const METHOD_FIELDS: Record<MethodType, { name: string; label: string; placehold
   other: [{ name: "account", label: "Account or reference", placeholder: "Account, phone or reference" }],
 };
 
-function MoveMoney({ kind, country }: { kind: "payin" | "payout" | "withdraw"; country: string }) {
+function MoveMoney({ kind, country, verified }: { kind: "payin" | "payout" | "withdraw"; country: string; verified: boolean }) {
   const qc = useQueryClient();
+  const [needVerify, setNeedVerify] = useState(false);
   const [cc, setCc] = useState(country);
   const c = COUNTRIES.find((x) => x.code === cc) ?? COUNTRIES[0] ?? { code: "KE", name: "Kenya", currency: "KES", methods: ["M-Pesa", "Card"] };
   const [picked, setPicked] = useState("");
@@ -864,6 +818,8 @@ function MoveMoney({ kind, country }: { kind: "payin" | "payout" | "withdraw"; c
         if (info.some((v) => v === "")) { toast.error("Fill in the payment information"); return; }
         const p = txSchema.safeParse({ method, currency: c.currency, amount: fd.get("amount"), counterparty: info.join(" · ") });
         if (!p.success) { toast.error(p.error.issues[0]?.message ?? "Check the form"); return; }
+        // Money out needs a verified account; the database enforces the same rule.
+        if (kind !== "payin" && !verified) { setNeedVerify(true); return; }
         m.mutate(p.data);
       }}>
         <h2 className="font-semibold">{title}</h2>
@@ -912,9 +868,17 @@ function MoveMoney({ kind, country }: { kind: "payin" | "payout" | "withdraw"; c
         <button disabled={m.isPending} className="w-full rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
           {m.isPending ? "Processing…" : kind === "payin" ? "Submit deposit" : kind === "payout" ? "Send payout" : "Submit withdrawal"}
         </button>
-        <p className="text-xs text-muted-foreground">Sandbox: no real money moves.</p>
       </form>
       <div className={card + " min-w-0"}><h2 className="font-semibold">{kind === "payin" ? "Deposit" : kind === "payout" ? "Payout" : "Withdrawal"} history</h2><TxTable rows={(tx.data ?? []).filter((t) => t.kind === kind)} /></div>
+      <Dialog open={needVerify} onOpenChange={setNeedVerify}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Verify your account to {kind === "payout" ? "send payouts" : "withdraw"}</DialogTitle>
+            <DialogDescription>{kind === "payout" ? "Payouts" : "Withdrawals"} are available once your business is verified. Your request was not submitted.</DialogDescription>
+          </DialogHeader>
+          <Button asChild className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "settings", view: "verification" }}>Verify account</Link></Button>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -924,8 +888,8 @@ function Locked({ what }: { what: string }) {
     <div className={card + " py-14 text-center"}>
       <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-secondary text-primary"><Lock className="h-5 w-5" /></span>
       <h2 className="mt-4 text-lg font-semibold">{what} need a verified account</h2>
-      <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">In sandbox you can test pay-ins freely. Submit your business verification to unlock payouts and withdrawals.</p>
-      <Link to="/dashboard" search={{ tab: "verify" }} className="mt-5 inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground">Verify account</Link>
+      <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">Submit your business verification to unlock this service.</p>
+      <Link to="/dashboard" search={{ tab: "settings", view: "verification" }} className="mt-5 inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground">Verify account</Link>
     </div>
   );
 }
@@ -944,7 +908,7 @@ function Exchange() {
         <div className="rounded-[6px] bg-secondary px-3 py-2.5 text-lg font-semibold">{fmt(out, to)}</div>
         <Pick label="To currency" value={to} onChange={setTo} options={CURRENCY_OPTIONS} className="h-full w-24" />
       </div>
-      <p className="text-xs text-muted-foreground">Indicative sandbox rate: 1 {from} = {((RATES[to] ?? 1) / (RATES[from] ?? 1)).toFixed(4)} {to}</p>
+      <p className="text-xs text-muted-foreground">Indicative rate: 1 {from} = {((RATES[to] ?? 1) / (RATES[from] ?? 1)).toFixed(4)} {to}</p>
     </div>
   );
 }
@@ -1002,7 +966,7 @@ function CardFunding({ c, balance }: { c: VCard; balance: number }) {
         {!verified ? <div className="space-y-3"><p className="text-sm text-muted-foreground">Verify your account before transferring card funds.</p><Button asChild><Link to="/dashboard" search={{ tab: "settings" }}><ShieldCheck />Verify account</Link></Button></div> : c.frozen ? <p className="text-sm text-muted-foreground">Unfreeze this card before transferring funds.</p> : <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); transfer.mutate(); }}>
           <p className="text-sm text-muted-foreground">Available {direction === "topup" ? "wallet" : "card"} balance <span className="font-semibold text-foreground">{fmt(available, c.currency)}</span></p>
           <div><label htmlFor="card-transfer-amount" className="text-xs text-muted-foreground">Amount ({c.currency})</label><input id="card-transfer-amount" className={input} type="number" min="0.01" max={Math.max(0, available)} step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
-          <p className="text-xs text-muted-foreground">Sandbox · Transfers complete immediately.</p>
+          <p className="text-xs text-muted-foreground">Transfers complete immediately.</p>
           <Button type="submit" disabled={transfer.isPending || available <= 0} className="w-full rounded-[6px]">{transfer.isPending ? "Transferring…" : direction === "topup" ? "Confirm top up" : "Confirm pull out"}</Button>
         </form>}
       </DialogContent>
@@ -1148,7 +1112,7 @@ function CardDetails({ id }: { id: string }) {
   if (!c) return <p className={card + " text-sm"}>Card not found. <Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-primary underline">Back to cards</Link></p>;
   const balance = cardFunds(id, transfers.data ?? [], tx.data ?? [], c.currency);
   const history: Tx[] = [...(tx.data ?? []), ...(transfers.data ?? []).filter((t) => t.card_id === id).map((t) => ({ id: t.id, kind: t.direction === "topup" ? "payin" : "payout", method: t.direction === "topup" ? "Card top up" : "Pull out to balance", amount: t.amount, currency: t.currency, counterparty: `${c.label} · ${c.currency} wallet`, status: "successful", reference: t.reference, created_at: t.created_at }))].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const rows: [string, string][] = [["Card name", c.label], ["Name on card", c.holder_name ?? "—"], ["Linked phone", c.phone ?? "—"], ["Email", c.email ?? "—"], ["Billing address", [c.billing_address, c.billing_city, c.postal_code, c.billing_country].filter(Boolean).join(", ") || "—"], ["Number", `•••• •••• •••• ${c.last4}`], ["Expiry date", "Not issued in sandbox"], ["Security code", "Not issued in sandbox"], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
+  const rows: [string, string][] = [["Card name", c.label], ["Name on card", c.holder_name ?? "—"], ["Linked phone", c.phone ?? "—"], ["Email", c.email ?? "—"], ["Billing address", [c.billing_address, c.billing_city, c.postal_code, c.billing_country].filter(Boolean).join(", ") || "—"], ["Number", `•••• •••• •••• ${c.last4}`], ["Expiry date", "Not issued"], ["Security code", "Not issued"], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">
@@ -1235,22 +1199,3 @@ function CardEdit({ id }: { id: string }) {
   );
 }
 
-function Verify({ status }: { status: string }) {
-  const qc = useQueryClient();
-  const m = useMutation({
-    mutationFn: async () => { const { error } = await supabase.rpc("submit_verification"); if (error) throw error; },
-    onSuccess: () => { toast.success("Verification submitted"); qc.invalidateQueries({ queryKey: ["profile"] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  const steps = ["Business registration certificate", "Director's national ID or passport", "Proof of address (utility bill or bank statement)", "Settlement bank or mobile money account"];
-  return (
-    <div className={card}>
-      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Account verification</h2><StatusBadge status={status} /></div>
-      <p className="mt-1 text-sm text-muted-foreground">Verification unlocks payouts, withdrawals and live mode.</p>
-      <ul className="mt-5 space-y-2">{steps.map((s) => <li key={s} className="flex items-center gap-2 rounded-[6px] bg-muted px-3 py-2.5 text-sm"><ShieldCheck className="h-4 w-4 text-primary" />{s}</li>)}</ul>
-      {status === "unverified" && <button onClick={() => m.mutate()} disabled={m.isPending} className="mt-5 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground">Submit for review</button>}
-      {status === "pending" && <p className="mt-5 text-sm text-primary">Your documents are under review. We'll notify you once approved.</p>}
-      {status === "verified" && <p className="mt-5 text-sm text-success">You're verified. Payouts and withdrawals are unlocked.</p>}
-    </div>
-  );
-}

@@ -13,9 +13,9 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Sign in or sign up — Livra Payment" },
-      { name: "description", content: "Create your Livra Payment account and open a free payments sandbox." },
+      { name: "description", content: "Create your Livra Payment account and start accepting payments." },
       { property: "og:title", content: "Sign in or sign up — Livra Payment" },
-      { property: "og:description", content: "Create your Livra Payment account and open a free payments sandbox." },
+      { property: "og:description", content: "Create your Livra Payment account and start accepting payments." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -87,7 +87,7 @@ function AuthPage() {
               <ArrowLeft className="h-4 w-4" /> Back to home
             </Link>
           </div>
-          <p className="relative hidden text-sm font-semibold text-primary-foreground/80 lg:block">Free sandbox · No card needed</p>
+          <p className="relative hidden text-sm font-semibold text-primary-foreground/80 lg:block">Free account · No card needed</p>
         </aside>
 
         <main className="flex flex-col items-center justify-center px-5 py-6 sm:px-8 lg:py-2">
@@ -101,12 +101,12 @@ function AuthPage() {
               {sent ? (
                 <div className="text-center">
                   <h1 className="text-2xl font-semibold">Check your email</h1>
-                  <p className="mt-2 text-sm text-muted-foreground">We sent you a confirmation link. Open it to activate your sandbox.</p>
+                  <p className="mt-2 text-sm text-muted-foreground">We sent you a confirmation link. Open it to activate your account.</p>
                 </div>
               ) : (
                 <>
                   <h1 className="text-center text-xl font-semibold">{isSignup ? "Create your account" : "Welcome back"}</h1>
-                  <p className="mt-1 text-center text-sm text-muted-foreground">{isSignup ? "Start in sandbox — free, no card needed." : "Sign in to your dashboard."}</p>
+                  <p className="mt-1 text-center text-sm text-muted-foreground">{isSignup ? "Free to start, no card needed." : "Sign in to your dashboard."}</p>
                   <form onSubmit={onSubmit} className={`mt-5 grid gap-x-5 gap-y-4 ${isSignup ? "sm:grid-cols-2" : ""}`}>
                     {isSignup && (
                       <>

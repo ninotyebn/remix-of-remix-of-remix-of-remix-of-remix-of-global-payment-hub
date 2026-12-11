@@ -23,7 +23,7 @@ export const getPayLink = createServerFn({ method: "GET" })
     };
   });
 
-/** Sandbox payment: records a pay-in for the link owner and returns download links for paid content. */
+/** Records a pay-in for the link owner and returns download links for paid content. */
 export const payLink = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({
     slug: z.string().regex(/^[a-z0-9]{4,32}$/), method: z.string().min(1).max(40),
