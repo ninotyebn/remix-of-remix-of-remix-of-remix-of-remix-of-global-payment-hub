@@ -14,6 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
+      airtime_prices: {
+        Row: {
+          country: string
+          created_at: string
+          currency: string
+          face_value: number
+          id: string
+          network: string
+          price: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          country: string
+          created_at?: string
+          currency: string
+          face_value: number
+          id?: string
+          network: string
+          price: number
+          user_id?: string
+        }
+        Update: {
+          country?: string
+          created_at?: string
+          currency?: string
+          face_value?: number
+          id?: string
+          network?: string
+          price?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       bills: {
         Row: {
           account_ref: string | null
