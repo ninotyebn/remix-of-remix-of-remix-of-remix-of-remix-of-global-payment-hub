@@ -1,10 +1,9 @@
-# Dashboard layout
-
 # Card funding
-- [ ] Add card-details Top up and Pull out to balance dialogs.
-- [ ] Keep card and wallet balances synchronized with secure transfers.
-- [ ] Test transfers and verify card details on desktop and phone.
+- [x] Add card-details Top up and Pull out to balance dialogs.
+- [x] Keep card and wallet balances synchronized with secure transfers.
+- [x] Test transfers and verify card details on desktop and phone.
 
+# Dashboard layout
 - [x] Make the dashboard fill device edges and reduce holder curves.
 - [x] Add Balance, Pay-ins, Payouts and Cards overview summaries with page buttons.
 - [x] Add Deposit and Withdraw buttons to wallet holders, keeping verification checks.

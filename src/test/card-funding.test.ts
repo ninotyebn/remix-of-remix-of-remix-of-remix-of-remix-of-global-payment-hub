@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cardFunds, fundedWallets } from "@/lib/cards";
+import { walletBalances } from "@/lib/payments";
 
 const topup = { card_id: "card-a", direction: "topup", amount: 40, currency: "USD" };
 const pullout = { ...topup, direction: "pullout", amount: 15 };
@@ -16,5 +17,9 @@ describe("card funding", () => {
   });
   it("deducts card purchases from available funding", () => {
     expect(cardFunds("card-a", [topup, pullout], [{ kind: "payout", amount: 5, currency: "USD" }], "USD")).toBe(20);
+  });
+  it("does not deduct a funded card purchase twice from the wallet", () => {
+    const wallet = walletBalances([{ kind: "payin", amount: 100, currency: "USD" }, { kind: "payout", amount: 5, currency: "USD", card_id: "card-a" }], ["USD"]);
+    expect(fundedWallets(wallet, [topup])).toEqual([["USD", 60]]);
   });
 });

@@ -27,10 +27,13 @@ export function fmt(amount: number, currency: string) {
 
 export type TxLike = { id: string; kind: string; method: string; amount: number; currency: string; counterparty: string | null; status: string; reference: string; created_at: string };
 
-/** One balance per wallet: wallets the user opened first, then any other currency with money movement. Pay-ins add, the rest subtract. */
-export function walletBalances(tx: Pick<TxLike, "kind" | "amount" | "currency">[], opened: string[]): [string, number][] {
+/** Wallet activity excludes card purchases, which spend the card's already-funded balance. */
+export function walletBalances(tx: (Pick<TxLike, "kind" | "amount" | "currency"> & { card_id?: string | null })[], opened: string[]): [string, number][] {
   const m = new Map<string, number>(opened.map((c) => [c, 0]));
-  for (const t of tx) m.set(t.currency, (m.get(t.currency) ?? 0) + (t.kind === "payin" ? 1 : -1) * Number(t.amount));
+  for (const t of tx) {
+    if (t.card_id) continue;
+    m.set(t.currency, (m.get(t.currency) ?? 0) + (t.kind === "payin" ? 1 : -1) * Number(t.amount));
+  }
   return [...m];
 }
 

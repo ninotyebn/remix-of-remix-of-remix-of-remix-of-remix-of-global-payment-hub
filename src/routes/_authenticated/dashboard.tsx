@@ -45,7 +45,7 @@ const TABS = [
 // Old links (?tab=payin etc.) map onto the new sections.
 const LEGACY: Record<string, [string, string?]> = { payin: ["deposit"], payout: ["balance", "send"], exchange: ["balance", "exchange"], links: ["utilities"], verify: ["settings"] };
 
-type Tx = { id: string; kind: string; method: string; amount: number; currency: string; counterparty: string | null; status: string; reference: string; created_at: string };
+type Tx = { id: string; kind: string; method: string; amount: number; currency: string; counterparty: string | null; status: string; reference: string; created_at: string; card_id?: string | null };
 
 function useProfile() {
   return useQuery({
@@ -62,7 +62,7 @@ function useTx() {
   return useQuery({
     queryKey: ["transactions"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("transactions").select("*").order("created_at", { ascending: false }).limit(200);
+      const { data, error } = await supabase.from("transactions").select("*").order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as Tx[];
     },
@@ -1136,8 +1136,8 @@ function CardDetails({ id }: { id: string }) {
   const history: Tx[] = [...(tx.data ?? []), ...(transfers.data ?? []).filter((t) => t.card_id === id).map((t) => ({ id: t.id, kind: t.direction === "topup" ? "payin" : "payout", method: t.direction === "topup" ? "Card top up" : "Pull out to balance", amount: t.amount, currency: t.currency, counterparty: `${c.label} · ${c.currency} wallet`, status: "successful", reference: t.reference, created_at: t.created_at }))].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const rows: [string, string][] = [["Card name", c.label], ["Name on card", c.holder_name ?? "—"], ["Linked phone", c.phone ?? "—"], ["Email", c.email ?? "—"], ["Billing address", [c.billing_address, c.billing_city, c.postal_code, c.billing_country].filter(Boolean).join(", ") || "—"], ["Number", `•••• •••• •••• ${c.last4}`], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-      <div className="space-y-3">
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-3">
         <Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-sm text-muted-foreground hover:text-foreground">← All cards</Link>
         <CardFace c={c} big />
         {transfers.isLoading || tx.isLoading ? <p className="py-4 text-sm text-muted-foreground">Loading card balance…</p> : transfers.isError || tx.isError ? <p className="py-4 text-sm text-destructive">Unable to load card balance. Please reload.</p> : <CardFunding c={c} balance={balance} />}
@@ -1145,9 +1145,9 @@ function CardDetails({ id }: { id: string }) {
           <Button variant="secondary" className="rounded-[6px]" onClick={() => freeze.mutate({ frozen: !c.frozen })}><Snowflake className="h-4 w-4" />{c.frozen ? "Unfreeze" : "Freeze"}</Button>
           <Button asChild className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "cards", view: "edit", card: c.id }}><Palette className="h-4 w-4" />Edit design</Link></Button>
         </div>
-        <dl className={card + " space-y-2 text-sm"}>{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>
+        <dl className={card + " space-y-2 text-sm"}>{rows.map(([k, v]) => <div key={k} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="min-w-0 break-words text-right font-medium">{v}</dd></div>)}</dl>
       </div>
-      <div className={card}><h2 className="font-semibold">Card transactions</h2><div className="mt-3"><TxTable rows={history} empty="No transactions on this card yet." /></div></div>
+      <div className={card + " min-w-0"}><h2 className="font-semibold">Card transactions</h2><div className="mt-3"><TxTable rows={history} empty="No transactions on this card yet." /></div></div>
     </div>
   );
 }
