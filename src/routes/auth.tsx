@@ -1,10 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 import { ArrowLeft, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES } from "@/lib/payments";
+import { toE164 } from "@/lib/phone";
+import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
+import { verifyTurnstile } from "@/lib/turnstile.functions";
+import { PhoneInput } from "@/components/phone-input";
+import { Turnstile } from "@/components/turnstile";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ mode: z.string().optional() }),
@@ -25,6 +31,7 @@ const signupSchema = z.object({
   full_name: z.string().trim().min(2).max(100),
   business_name: z.string().trim().min(2).max(120),
   country: z.string().min(2).max(3),
+  phone: z.string().regex(/^\+[1-9]\d{6,14}$/, "Enter a valid phone number for the selected country"),
   email: z.string().trim().email().max(255),
   password: z.string().min(8).max(72),
 });
@@ -36,19 +43,39 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
+  const verify = useServerFn(verifyTurnstile);
+
+  /** Checks the Cloudflare token on the server; each token works once, so a new challenge follows. */
+  async function passedSecurityCheck() {
+    if (!captcha) { toast.error("Please complete the security check first"); return false; }
+    const result = await verify({ data: { token: captcha } });
+    setCaptcha(null);
+    setRound((n) => n + 1);
+    if (!result.ok) {
+      toast.error(result.reason === "rejected" ? "Security check failed. Please try again." : "The security check is unavailable right now. Please try again shortly.");
+      return false;
+    }
+    return true;
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     setBusy(true);
     try {
       if (isSignup) {
-        const parsed = signupSchema.safeParse(f);
+        const phone = toE164(f["phone_national"] ?? "", f["phone_country"] ?? "") ?? "";
+        const parsed = signupSchema.safeParse({ ...f, phone });
         if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Check your details"); return; }
+        if (!(await passedSecurityCheck())) return;
         const { email, password, ...meta } = parsed.data;
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/dashboard", data: meta } });
         if (error) { toast.error(error.message); return; }
         if (data.session) navigate({ to: "/dashboard" }); else setSent(true);
       } else {
+        if (!(await passedSecurityCheck())) return;
         const { error } = await supabase.auth.signInWithPassword({ email: f["email"] ?? "", password: f["password"] ?? "" });
         if (error) { toast.error(error.message); return; }
         navigate({ to: "/dashboard" });
@@ -62,9 +89,9 @@ function AuthPage() {
     `rounded-t-md border border-b-0 px-5 py-2.5 text-sm font-semibold ${active ? "-mb-px border-border bg-card text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`;
   const pill = "absolute h-24 rotate-[-38deg] rounded-full";
   return (
-    <div className="bg-hero grid min-h-screen place-items-center p-3 font-sans sm:p-6 lg:p-10">
-      <div className="grid w-full max-w-6xl overflow-hidden rounded-2xl bg-card shadow-soft lg:min-h-[640px] lg:grid-cols-2">
-        <aside className="bg-auth-panel relative flex flex-col justify-between gap-10 overflow-hidden p-7 text-primary-foreground sm:p-10">
+    <div className="min-h-screen bg-card font-sans">
+      <div className="grid min-h-screen w-full gap-3 p-3 lg:grid-cols-2 lg:gap-0 lg:p-4">
+        <aside className="bg-auth-panel relative flex rounded-3xl lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] flex-col justify-between gap-10 overflow-hidden p-7 text-primary-foreground sm:p-10">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             <span className={`${pill} -top-6 right-40 w-80 bg-primary-foreground/10`} />
             <span className={`${pill} top-10 -right-16 w-96 bg-primary/70`} />
@@ -113,10 +140,12 @@ function AuthPage() {
                             {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
                           </select>
                         </label>
+                        <PhoneInput />
                       </>
                     )}
                     <label className={label}>Email<input name="email" type="email" autoComplete="email" className={input} required /></label>
                     <label className={label}>{isSignup ? "Password (8+ characters)" : "Password"}<input name="password" type="password" autoComplete={isSignup ? "new-password" : "current-password"} className={input} required /></label>
+                    <Turnstile siteKey={TURNSTILE_SITE_KEY} round={round} onToken={setCaptcha} />
                     <div className="pt-2 text-center">
                       <button disabled={busy} className="w-full max-w-56 rounded-md bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
                         {busy ? "Please wait…" : isSignup ? "Create account" : "Sign in"}

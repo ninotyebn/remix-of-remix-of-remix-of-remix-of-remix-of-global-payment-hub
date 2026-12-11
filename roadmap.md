@@ -9,3 +9,8 @@
 - [x] Add a customer summary and slightly rounded transaction section.
 - [x] Show transaction price, ID, customer, date and status with clickable details.
 - [x] Verify populated transaction details and desktop/mobile layout.
+
+# Sign-in page
+- [x] Full-screen layout with a curved graphic box.
+- [x] Sign-up phone field with flag images, country code and country search.
+- [ ] Cloudflare Turnstile check on sign-in and sign-up (waits on the Secret key).

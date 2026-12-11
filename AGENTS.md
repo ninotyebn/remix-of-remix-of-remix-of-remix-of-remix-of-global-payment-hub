@@ -37,3 +37,6 @@ use the editor.
 - Dashboard uses a full-width shell with a sticky desktop sidebar and shared wallet action links; keep wallet actions on the existing tab/action navigation so verification checks remain centralized.
 
 - Transaction tables share a record-details dialog and read only the selected transaction fields; this keeps details consistent across overview and history without extra requests.
+
+- Sign-in and sign-up call verifyTurnstile (src/lib/turnstile.functions.ts, secret TURNSTILE_SECRET_KEY) before calling auth; the site key lives in src/lib/turnstile.ts. Why: the secret must stay server-side. This gates the form only, not the auth API itself.
+- Phone numbers are normalised with toE164 in src/lib/phone.ts and saved to profiles.phone by the handle_new_user trigger. Why: one stored format, and users cannot edit the column directly.
