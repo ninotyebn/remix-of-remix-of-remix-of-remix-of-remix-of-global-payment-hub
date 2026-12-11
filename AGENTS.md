@@ -38,5 +38,5 @@ use the editor.
 
 - Transaction tables share a record-details dialog and read only the selected transaction fields; this keeps details consistent across overview and history without extra requests.
 
-- Sign-in and sign-up call verifyTurnstile (src/lib/turnstile.functions.ts, secret TURNSTILE_SECRET_KEY) before calling auth; the site key lives in src/lib/turnstile.ts. Why: the secret must stay server-side. This gates the form only, not the auth API itself.
+- The Turnstile check (src/components/turnstile.tsx, src/lib/turnstile.functions.ts, secret TURNSTILE_SECRET_KEY) is not mounted on the auth page; re-add it by verifying the token server-side before calling auth. Why: the owner removed it until the widget hostnames are allowed in Cloudflare; the secret must stay server-side.
 - Phone numbers are normalised with toE164 in src/lib/phone.ts and saved to profiles.phone by the handle_new_user trigger. Why: one stored format, and users cannot edit the column directly.

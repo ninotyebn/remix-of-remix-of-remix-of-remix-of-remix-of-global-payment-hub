@@ -1,5 +1,4 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { z } from "zod";
 import { ArrowLeft, UserRound } from "lucide-react";
@@ -7,10 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES } from "@/lib/payments";
 import { toE164 } from "@/lib/phone";
-import { TURNSTILE_SITE_KEY } from "@/lib/turnstile";
-import { verifyTurnstile } from "@/lib/turnstile.functions";
 import { PhoneInput } from "@/components/phone-input";
-import { Turnstile } from "@/components/turnstile";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: z.object({ mode: z.string().optional() }),
@@ -43,23 +39,6 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
-  const [captcha, setCaptcha] = useState<string | null>(null);
-  const [round, setRound] = useState(0);
-  const verify = useServerFn(verifyTurnstile);
-
-  /** Checks the Cloudflare token on the server; each token works once, so a new challenge follows. */
-  async function passedSecurityCheck() {
-    if (!captcha) { toast.error("Please complete the security check first"); return false; }
-    const result = await verify({ data: { token: captcha } });
-    setCaptcha(null);
-    setRound((n) => n + 1);
-    if (!result.ok) {
-      toast.error(result.reason === "rejected" ? "Security check failed. Please try again." : "The security check is unavailable right now. Please try again shortly.");
-      return false;
-    }
-    return true;
-  }
-
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
@@ -69,13 +48,11 @@ function AuthPage() {
         const phone = toE164(f["phone_national"] ?? "", f["phone_country"] ?? "") ?? "";
         const parsed = signupSchema.safeParse({ ...f, phone });
         if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Check your details"); return; }
-        if (!(await passedSecurityCheck())) return;
         const { email, password, ...meta } = parsed.data;
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/dashboard", data: meta } });
         if (error) { toast.error(error.message); return; }
         if (data.session) navigate({ to: "/dashboard" }); else setSent(true);
       } else {
-        if (!(await passedSecurityCheck())) return;
         const { error } = await supabase.auth.signInWithPassword({ email: f["email"] ?? "", password: f["password"] ?? "" });
         if (error) { toast.error(error.message); return; }
         navigate({ to: "/dashboard" });
@@ -145,7 +122,6 @@ function AuthPage() {
                     )}
                     <label className={label}>Email<input name="email" type="email" autoComplete="email" className={input} required /></label>
                     <label className={label}>{isSignup ? "Password (8+ characters)" : "Password"}<input name="password" type="password" autoComplete={isSignup ? "new-password" : "current-password"} className={input} required /></label>
-                    <div className="sm:col-span-full"><Turnstile siteKey={TURNSTILE_SITE_KEY} round={round} onToken={setCaptcha} /></div>
                     <div className="text-center sm:col-span-full">
                       <button disabled={busy} className="w-full max-w-56 rounded-md bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
                         {busy ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
