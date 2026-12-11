@@ -120,3 +120,22 @@ export function utilitiesFor(country: string, type?: string): { type: string; pr
   const all = Object.entries(UTILITIES[country] ?? {}).flatMap(([t, ps]) => (ps ?? []).map((provider) => ({ type: t, provider })));
   return type && type !== "all" ? all.filter((u) => u.type === type) : all;
 }
+
+/** Standard sandbox price list per country: [type, provider, value]; price defaults to face value. */
+export const STANDARD_PRICES: Record<string, [string, string, number][]> = {
+  KE: [["Airtime", "Safaricom", 50], ["Airtime", "Safaricom", 100], ["Airtime", "Airtel KE", 100], ["Electricity", "KPLC Prepaid", 500], ["TV", "DStv", 2500], ["TV", "GOtv", 1100]],
+  TZ: [["Airtime", "Vodacom", 1000], ["Electricity", "TANESCO LUKU", 10000], ["TV", "Azam TV", 19000]],
+  UG: [["Airtime", "MTN UG", 2000], ["Electricity", "UMEME Yaka", 20000], ["TV", "GOtv", 35000]],
+  NG: [["Airtime", "MTN NG", 500], ["Airtime", "Glo", 500], ["Electricity", "IKEDC", 5000], ["TV", "DStv", 9000]],
+  GH: [["Airtime", "MTN GH", 10], ["Electricity", "ECG Prepaid", 100]],
+  ZA: [["Airtime", "Vodacom", 50], ["Electricity", "Eskom Prepaid", 200]],
+};
+export type PriceRow = { type: string; provider: string; face: number; price: number; custom: boolean; id?: string };
+/** Business prices override the standard price for the same type, provider and value. */
+export function mergePriceList(country: string, custom: { id: string; utility_type: string; network: string; face_value: number; price: number }[]): PriceRow[] {
+  const key = (t: string, p: string, f: number) => `${t}|${p}|${f}`;
+  const own = new Map(custom.map((c) => [key(c.utility_type, c.network, Number(c.face_value)), c]));
+  const std = (STANDARD_PRICES[country] ?? []).filter(([t, p, f]) => !own.has(key(t, p, f))).map(([t, p, f]) => ({ type: t, provider: p, face: f, price: f, custom: false }));
+  const mine = custom.map((c) => ({ type: c.utility_type, provider: c.network, face: Number(c.face_value), price: Number(c.price), custom: true, id: c.id }));
+  return [...mine, ...std].sort((a, b) => a.type.localeCompare(b.type) || a.provider.localeCompare(b.provider) || a.face - b.face);
+}

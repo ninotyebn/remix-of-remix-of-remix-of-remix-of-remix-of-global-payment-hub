@@ -7,7 +7,7 @@ import {
   Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { UTILITY_TYPES, utilitiesFor } from "@/lib/payments";
+import { UTILITY_TYPES, utilitiesFor, mergePriceList } from "@/lib/payments";
 import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, methodType, settlement, totalIn, transactionsCsv, walletBalances, type MethodType } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -314,7 +314,7 @@ function Methods({ country }: { country: string }) {
   );
 }
 
-const UTIL_VIEWS = [["overview", "Overview"], ["airtime", "Airtime"], ["create", "Create bill"], ["history", "History"]] as const;
+const UTIL_VIEWS = [["overview", "Overview"], ["airtime", "Airtime"], ["prices", "Price list"], ["create", "Create bill"], ["history", "History"]] as const;
 type Bill = { id: string; name: string; category: string; country: string; currency: string; amount: number | null; account_ref: string | null; description: string | null; created_at: string };
 function useBills() {
   return useQuery({ queryKey: ["bills"], queryFn: async () => { const { data, error } = await supabase.from("bills").select("*").order("created_at", { ascending: false }); if (error) throw error; return (data ?? []) as Bill[]; } });
@@ -330,7 +330,7 @@ function Utilities({ verified, country }: { verified: boolean; country: string }
       <div className="flex gap-1 md:hidden">
         {UTIL_VIEWS.map(([v, l]) => <Link key={v} to="/dashboard" search={{ tab: "utilities", view: v }} className={`rounded-full px-3 py-1.5 text-xs ${view === v ? "bg-primary text-primary-foreground" : "bg-card"}`}>{l}</Link>)}
       </div>
-      {view === "airtime" ? <Airtime verified={verified} country={country} /> : view === "create" ? <CreateBill country={country} /> : view === "history" ? <UtilityHistory /> : <UtilityOverview verified={verified} country={country} />}
+      {view === "prices" ? <PriceList country={country} /> : view === "airtime" ? <Airtime verified={verified} country={country} /> : view === "create" ? <CreateBill country={country} /> : view === "history" ? <UtilityHistory /> : <UtilityOverview verified={verified} country={country} />}
     </div>
   );
 }
@@ -416,7 +416,7 @@ function Airtime({ verified, country }: { verified: boolean; country: string }) 
   const tx = useTx();
   const rows = (tx.data ?? []).filter((t) => t.kind === "payout" && t.method.startsWith("Airtime: ") && t.currency === cur);
   const spent = rows.reduce((a, t) => a + Number(t.amount), 0);
-  const prices = useQuery({ queryKey: ["airtime_prices", cc], queryFn: async () => { const { data, error } = await supabase.from("airtime_prices").select("*").eq("country", cc).order("network").order("face_value"); if (error) throw error; return (data ?? []) as Price[]; } });
+  const prices = useQuery({ queryKey: ["airtime_prices", cc], queryFn: async () => { const { data, error } = await supabase.from("airtime_prices").select("*").eq("country", cc).eq("utility_type", "Airtime").order("network").order("face_value"); if (error) throw error; return (data ?? []) as Price[]; } });
   const [net, setNet] = useState("");
   const network = networks.includes(net) ? net : (networks[0] ?? "");
   const [pay, setPay] = useState<{ provider: string; type: string; amount?: number | null } | null>(null);
@@ -424,7 +424,7 @@ function Airtime({ verified, country }: { verified: boolean; country: string }) 
     mutationFn: async (f: FormData) => {
       const face = Number(f.get("face")), price = Number(f.get("price"));
       if (!network || !(face > 0) || !(price > 0)) throw new Error("Enter airtime value and your price");
-      const { error } = await supabase.from("airtime_prices").insert({ network, country: cc, currency: cur, face_value: face, price });
+      const { error } = await supabase.from("airtime_prices").insert({ network, country: cc, currency: cur, face_value: face, price, utility_type: "Airtime" });
       if (error) throw error;
     },
     onSuccess: () => { toast.success("Price added"); qc.invalidateQueries({ queryKey: ["airtime_prices"] }); },
@@ -469,6 +469,88 @@ function Airtime({ verified, country }: { verified: boolean; country: string }) 
       </div>
       <div className={card}><h2 className="font-semibold">Airtime transactions</h2><div className="mt-3"><TxTable rows={rows} empty="No airtime top-ups yet." /></div></div>
       <PayBill item={pay} currency={cur} onClose={() => setPay(null)} />
+    </div>
+  );
+}
+
+function PriceList({ country }: { country: string }) {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const profile = useProfile();
+  const business = profile.data?.business_name || profile.data?.full_name || "Your business";
+  const cc = search.ucountry ?? country;
+  const type = search.utype ?? "all";
+  const cur = COUNTRIES.find((x) => x.code === cc)?.currency ?? "USD";
+  const q = useQuery({ queryKey: ["airtime_prices", cc, "all"], queryFn: async () => { const { data, error } = await supabase.from("airtime_prices").select("*").eq("country", cc); if (error) throw error; return data ?? []; } });
+  const rows = mergePriceList(cc, (q.data ?? []).map((r) => ({ ...r, face_value: Number(r.face_value), price: Number(r.price) }))).filter((r) => type === "all" || r.type === type);
+  const [edit, setEdit] = useState<{ type: string; provider: string; face?: number; price?: number } | null>(null);
+  const [t, setT] = useState("Airtime");
+  const [prov, setProv] = useState("");
+  const providers = utilitiesFor(cc, t).map((u) => u.provider);
+  const provider = providers.includes(prov) ? prov : (providers[0] ?? "");
+  function open(r?: { type: string; provider: string; face?: number; price?: number }) {
+    const ty = r?.type ?? (type !== "all" ? type : "Airtime");
+    setT(ty); setProv(r?.provider ?? ""); setEdit(r ?? { type: ty, provider: "" });
+  }
+  const save = useMutation({
+    mutationFn: async (f: FormData) => {
+      const face = Number(f.get("face")), price = Number(f.get("price"));
+      const network = provider || String(f.get("custom_provider") ?? "").trim();
+      if (!network || !(face > 0) || !(price > 0)) throw new Error("Fill provider, value and price");
+      const old = (q.data ?? []).find((r) => r.utility_type === t && r.network === network && Number(r.face_value) === face);
+      const { error } = old
+        ? await supabase.from("airtime_prices").update({ price }).eq("id", old.id)
+        : await supabase.from("airtime_prices").insert({ utility_type: t, network, country: cc, currency: cur, face_value: face, price });
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Price saved"); qc.invalidateQueries({ queryKey: ["airtime_prices"] }); setEdit(null); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const del = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.from("airtime_prices").delete().eq("id", id); if (error) throw error; },
+    onSuccess: () => { toast.success("Back to standard price"); qc.invalidateQueries({ queryKey: ["airtime_prices"] }); },
+  });
+  const set = (k: "ucountry" | "utype", v: string) => navigate({ to: "/dashboard", search: { ...search, tab: "utilities", view: "prices", [k]: v } });
+  return (
+    <div className="space-y-4">
+      <div className={card + " grid gap-3 lg:grid-cols-[minmax(0,1fr)_200px_170px_auto] lg:items-end"}>
+        <div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted-foreground">Price list</p><h2 className="truncate text-lg font-semibold">{business}</h2><p className="text-sm text-muted-foreground">Standard prices apply until you set your own.</p></div>
+        <Pick label="Price list country" options={COUNTRY_OPTIONS} value={cc} onChange={(v) => set("ucountry", v)} />
+        <Pick label="Price list type" options={TYPE_OPTIONS} value={type} onChange={(v) => set("utype", v)} />
+        <Button onClick={() => open()} className="h-10 rounded-[6px]"><Plus className="h-4 w-4" />Create price</Button>
+      </div>
+      <div className={card + " overflow-x-auto"}>
+        {rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No prices yet. Use Create price to add one.</p> : (
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-2">Type</th><th>Provider</th><th>Value</th><th>Price</th><th>Source</th><th /></tr></thead>
+            <tbody className="divide-y divide-border">{rows.map((r) => (
+              <tr key={`${r.type}${r.provider}${r.face}`}>
+                <td className="py-2.5">{r.type}</td><td className="font-medium">{r.provider}</td><td>{fmt(r.face, cur)}</td><td className="font-semibold">{fmt(r.price, cur)}</td>
+                <td><span className={`rounded-full px-2 py-0.5 text-[11px] ${r.custom ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{r.custom ? "Your price" : "Standard"}</span></td>
+                <td className="whitespace-nowrap text-right">
+                  <button onClick={() => open(r)} className="rounded-full px-2 py-1 text-xs text-primary hover:bg-secondary">{r.custom ? "Edit" : "Customize"}</button>
+                  {r.custom && r.id && <button onClick={() => del.mutate(r.id ?? "")} className="rounded-full px-2 py-1 text-xs text-destructive hover:bg-destructive/10">Remove</button>}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+      <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
+        <DialogContent className="w-[calc(100%_-_2rem)] max-w-md rounded-[8px]">
+          <DialogHeader><DialogTitle>{edit?.provider ? "Customize price" : "Create price"}</DialogTitle><DialogDescription>{business} · {COUNTRIES.find((c) => c.code === cc)?.name} ({cur})</DialogDescription></DialogHeader>
+          <form key={`${edit?.provider}${edit?.face}`} onSubmit={(e) => { e.preventDefault(); save.mutate(new FormData(e.currentTarget)); }} className="space-y-3">
+            <div className="text-sm"><span>Type</span><Pick label="Price type" options={TYPE_OPTIONS.slice(1)} value={t} onChange={(v) => { setT(v); setProv(""); }} className="mt-1 w-full" /></div>
+            {providers.length > 0
+              ? <div className="text-sm"><span>Provider</span><Pick label="Price provider" options={providers.map((p) => ({ value: p, label: p }))} value={provider} onChange={setProv} className="mt-1 w-full" /></div>
+              : <label className="block text-sm">Provider<input name="custom_provider" required className={input + " mt-1"} /></label>}
+            <label className="block text-sm">Value ({cur})<input name="face" type="number" min="1" step="any" required defaultValue={edit?.face ?? ""} className={input + " mt-1"} /></label>
+            <label className="block text-sm">Your price ({cur})<input name="price" type="number" min="1" step="any" required defaultValue={edit?.price ?? ""} className={input + " mt-1"} /></label>
+            <Button type="submit" disabled={save.isPending} className="w-full rounded-[6px]">{save.isPending ? "Saving…" : "Save price"}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,0 +1,1 @@
+ALTER TABLE public.airtime_prices ADD COLUMN utility_type text NOT NULL DEFAULT 'Airtime';

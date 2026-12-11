@@ -24,6 +24,7 @@ export type Database = {
           network: string
           price: number
           user_id: string
+          utility_type: string
         }
         ComputedFields: never
         Insert: {
@@ -35,6 +36,7 @@ export type Database = {
           network: string
           price: number
           user_id?: string
+          utility_type?: string
         }
         Update: {
           country?: string
@@ -45,6 +47,7 @@ export type Database = {
           network?: string
           price?: number
           user_id?: string
+          utility_type?: string
         }
         Relationships: []
       }

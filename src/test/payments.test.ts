@@ -74,3 +74,13 @@ describe("utilitiesFor", () => {
     expect(utilitiesFor("XX")).toEqual([]);
   });
 });
+
+import { mergePriceList } from "@/lib/payments";
+describe("mergePriceList", () => {
+  it("lets a business price replace the standard one", () => {
+    const rows = mergePriceList("KE", [{ id: "x", utility_type: "Airtime", network: "Safaricom", face_value: 100, price: 105 }]);
+    const saf100 = rows.filter((r) => r.provider === "Safaricom" && r.face === 100);
+    expect(saf100).toEqual([{ type: "Airtime", provider: "Safaricom", face: 100, price: 105, custom: true, id: "x" }]);
+    expect(rows.find((r) => r.provider === "Safaricom" && r.face === 50)?.price).toBe(50);
+  });
+});
