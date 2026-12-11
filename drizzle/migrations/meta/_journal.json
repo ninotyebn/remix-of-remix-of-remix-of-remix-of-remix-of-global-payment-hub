@@ -36,6 +36,13 @@
       "when": 1796999899475,
       "tag": "0004_card_purchase_funding_accounting",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797017387489,
+      "tag": "0005_card_number_expiry",
+      "breakpoints": true
     }
   ]
 }

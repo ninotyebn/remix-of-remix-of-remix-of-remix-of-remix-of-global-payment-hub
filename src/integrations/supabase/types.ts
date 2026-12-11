@@ -259,12 +259,14 @@ export type Database = {
           created_at: string
           currency: string
           email: string | null
+          expiry: string
           frozen: boolean
           holder_name: string | null
           id: string
           label: string
           last4: string
           logo_url: string | null
+          number: string
           phone: string | null
           postal_code: string | null
           spend_limit: number
@@ -281,12 +283,14 @@ export type Database = {
           created_at?: string
           currency?: string
           email?: string | null
+          expiry?: string
           frozen?: boolean
           holder_name?: string | null
           id?: string
           label: string
           last4?: string
           logo_url?: string | null
+          number?: string
           phone?: string | null
           postal_code?: string | null
           spend_limit?: number
@@ -302,12 +306,14 @@ export type Database = {
           created_at?: string
           currency?: string
           email?: string | null
+          expiry?: string
           frozen?: boolean
           holder_name?: string | null
           id?: string
           label?: string
           last4?: string
           logo_url?: string | null
+          number?: string
           phone?: string | null
           postal_code?: string | null
           spend_limit?: number

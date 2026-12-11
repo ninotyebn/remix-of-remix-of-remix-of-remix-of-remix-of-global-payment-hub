@@ -5,7 +5,7 @@ export const CARD_TEMPLATES: { id: string; name: string; bg: string }[] = [
   { id: "lime", name: "Lime", bg: "linear-gradient(135deg,#3f6212,#a3e635)" },
   { id: "sunset", name: "Sunset", bg: "linear-gradient(135deg,#c2410c,#f472b6)" },
   { id: "ocean", name: "Ocean", bg: "linear-gradient(135deg,#0e7490,#38bdf8)" },
-  { id: "gold", name: "Gold", bg: "linear-gradient(135deg,#78350f,#eab308)" },
+  { id: "gold", name: "Gold", bg: "linear-gradient(120deg,#6f5a1f 0%,#b8963f 42%,#d9bd6a 60%,#8a7029 100%)" },
   { id: "rose", name: "Rose", bg: "linear-gradient(135deg,#9f1239,#fb7185)" },
   { id: "carbon", name: "Carbon", bg: "linear-gradient(135deg,#1f2937,#6b7280)" },
 ];
@@ -26,6 +26,14 @@ export function fundedWallets(wallets: [string, number][], transfers: CardTransf
   const balances = new Map(wallets);
   for (const t of transfers) balances.set(t.currency, (balances.get(t.currency) ?? 0) + (t.direction === "topup" ? -1 : 1) * Number(t.amount));
   return [...balances];
+}
+
+/** Card number as shown on the card face: masked until the holder reveals it, then grouped in fours. */
+export function cardNumberText(number: string | null | undefined, last4: string, shown: boolean): string {
+  if (!shown) return `•••• •••• •••• ${last4}`;
+  const digits = (number ?? "").replace(/\D/g, "");
+  const src = digits.length === 16 ? digits : `000000000000${last4}`.slice(-16);
+  return (src.match(/.{1,4}/g) ?? [src]).join(" ");
 }
 
 export function cardFunds(id: string, transfers: CardTransfer[], purchases: { kind: string; amount: number; currency: string }[], currency: string): number {

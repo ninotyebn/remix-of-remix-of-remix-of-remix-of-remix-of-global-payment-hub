@@ -138,3 +138,17 @@
 @utility bg-card-gradient { background: var(--gradient-card); }
 @utility bg-auth-panel { background: var(--gradient-auth); }
 @utility shadow-soft { box-shadow: var(--shadow-soft); }
+
+/* Card face texture: stippled dots fading to the right, a folded diagonal sheen, embossed numbers. */
+@utility card-dots {
+  background-image: radial-gradient(circle at 1px 1px, oklch(1 0 0 / 0.42) 1px, transparent 1.5px);
+  background-size: 7px 7px;
+  -webkit-mask-image: linear-gradient(105deg, #000 0 26%, transparent 58%);
+  mask-image: linear-gradient(105deg, #000 0 26%, transparent 58%);
+}
+@utility card-facet {
+  background-image: linear-gradient(118deg, oklch(1 0 0 / 0.14) 0 44%, oklch(0 0 0 / 0.13) 44% 100%);
+}
+@utility card-emboss {
+  text-shadow: 0 1px 0 oklch(0 0 0 / 0.35), 0 -1px 0 oklch(1 0 0 / 0.18);
+}
