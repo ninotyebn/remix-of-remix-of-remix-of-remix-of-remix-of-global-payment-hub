@@ -404,7 +404,6 @@ function Overview({ verified }: { verified: boolean }) {
           <div className="mt-4 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
             <div className="min-w-0">
               <p className="break-words text-3xl font-semibold">{fmt(totalIn(balances, cur), cur)}</p>
-              <p className="mt-1 text-xs opacity-70">{balances.some(([c]) => c !== cur) ? `All wallets converted to ${cur} at indicative sandbox rates` : "Total across your wallets"}</p>
             </div>
             <select aria-label="Display currency" value={cur} onChange={(e) => navigate({ to: ".", replace: true, search: (prev) => ({ ...prev, cur: e.target.value }) })}
               className="rounded-[6px] border border-ink-foreground/30 bg-ink px-2 py-1.5 text-sm font-medium text-ink-foreground outline-hidden focus:ring-2 focus:ring-ring">
