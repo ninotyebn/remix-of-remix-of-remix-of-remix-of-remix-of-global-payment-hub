@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
-  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Snowflake, FlaskConical, Download,
+  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, totalIn, transactionsCsv, walletBalances } from "@/lib/payments";
+import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, methodType, settlement, totalIn, transactionsCsv, walletBalances, type MethodType } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -485,7 +485,7 @@ function TxTable({ rows, empty }: { rows: Tx[]; empty?: string | undefined }) {
 }
 
 function TransactionStatus({ status }: { status: string }) {
-  const tone = ["completed", "success", "successful"].includes(status) ? "bg-success/10 text-success" : ["failed", "cancelled"].includes(status) ? "bg-destructive/10 text-destructive" : "bg-secondary text-secondary-foreground";
+  const tone = ["completed", "success", "successful"].includes(status) ? "bg-success/10 text-success" : ["failed", "cancelled", "reversed"].includes(status) ? "bg-destructive/10 text-destructive" : "bg-secondary text-primary";
   return <span className={`inline-flex rounded-[6px] px-2 py-1 text-xs font-medium capitalize ${tone}`}>{status}</span>;
 }
 
@@ -493,55 +493,99 @@ const txSchema = z.object({
   method: z.string().min(1).max(40),
   currency: z.string().length(3),
   amount: z.coerce.number().positive().max(10_000_000),
-  counterparty: z.string().trim().min(3, "Enter a phone, account or card").max(80),
+  counterparty: z.string().trim().min(3, "Fill in the payment information").max(120),
 });
+
+const METHOD_ICON = { mobile: Smartphone, bank: Landmark, card: CreditCard, other: Wallet } as const;
+const METHOD_FIELDS: Record<MethodType, { name: string; label: string; placeholder: string; inputMode?: "tel" | "numeric"; pattern?: string; maxLength?: number }[]> = {
+  mobile: [{ name: "phone", label: "Mobile number", placeholder: "+254 712 345 678", inputMode: "tel" }, { name: "holder", label: "Account name", placeholder: "Name on the mobile wallet" }],
+  bank: [{ name: "bank", label: "Bank name", placeholder: "e.g. Equity Bank" }, { name: "account", label: "Account number", placeholder: "Account number", inputMode: "numeric" }, { name: "holder", label: "Account holder name", placeholder: "Name on the account" }],
+  card: [{ name: "holder", label: "Cardholder name", placeholder: "Name on the card" }, { name: "last4", label: "Last 4 digits of the card", placeholder: "1234", inputMode: "numeric", pattern: "[0-9]{4}", maxLength: 4 }],
+  other: [{ name: "account", label: "Account or reference", placeholder: "Account, phone or reference" }],
+};
 
 function MoveMoney({ kind, country }: { kind: "payin" | "payout" | "withdraw"; country: string }) {
   const qc = useQueryClient();
   const [cc, setCc] = useState(country);
-  const c = COUNTRIES.find((x) => x.code === cc) ?? { code: "KE", name: "Kenya", currency: "KES", methods: ["M-Pesa", "Card"] };
+  const c = COUNTRIES.find((x) => x.code === cc) ?? COUNTRIES[0] ?? { code: "KE", name: "Kenya", currency: "KES", methods: ["M-Pesa", "Card"] };
+  const [picked, setPicked] = useState("");
+  const method = c.methods.includes(picked) ? picked : (c.methods[0] ?? "Card");
+  const type = methodType(method);
+  const fields = METHOD_FIELDS[type];
+  const eta = settlement(kind, method).eta;
   const tx = useTx();
   const m = useMutation({
     mutationFn: async (v: z.infer<typeof txSchema>) => {
-      const { error } = await supabase.from("transactions").insert({ kind, ...v });
+      const { data, error } = await supabase.from("transactions").insert({ kind, ...v }).select("status").single();
       if (error) throw error;
+      return data.status;
     },
-    onSuccess: () => { toast.success(kind === "payin" ? "Sandbox payment received" : "Transfer sent"); qc.invalidateQueries({ queryKey: ["transactions"] }); },
+    onSuccess: (status) => { toast.success(`${kind === "payin" ? "Deposit" : kind === "payout" ? "Payout" : "Withdrawal"} submitted — status: ${status}`); qc.invalidateQueries({ queryKey: ["transactions"] }); },
     onError: (e: Error) => toast.error(e.message.includes("row-level") ? "Your account must be verified first." : e.message),
   });
-  const titles = { payin: ["Deposit money", "Customer phone / card"], payout: ["Send a payout", "Recipient phone / account"], withdraw: ["Withdraw to bank or wallet", "Your bank account / wallet"] } as const;
+  const title = kind === "payin" ? "Deposit money" : kind === "payout" ? "Send a payout" : "Withdraw money";
+  const step = "mb-2 flex items-center gap-2 text-sm font-semibold";
+  const num = "grid h-5 w-5 shrink-0 place-items-center rounded-full bg-secondary text-[11px] font-semibold text-primary";
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
-      <form className={card + " space-y-3"} onSubmit={(e) => {
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <form className={card + " min-w-0 space-y-5"} onSubmit={(e) => {
         e.preventDefault();
-        const p = txSchema.safeParse(Object.fromEntries(new FormData(e.currentTarget)));
+        const fd = new FormData(e.currentTarget);
+        const info = fields.map((f) => String(fd.get(f.name) ?? "").trim());
+        if (info.some((v) => v === "")) { toast.error("Fill in the payment information"); return; }
+        const p = txSchema.safeParse({ method, currency: c.currency, amount: fd.get("amount"), counterparty: info.join(" · ") });
         if (!p.success) { toast.error(p.error.issues[0]?.message ?? "Check the form"); return; }
         m.mutate(p.data);
       }}>
-        <h2 className="font-semibold">{titles[kind][0]}</h2>
-        <select className={input} value={cc} onChange={(e) => setCc(e.target.value)} aria-label="Country">
-          {COUNTRIES.map((x) => <option key={x.code} value={x.code}>{x.name}</option>)}
-        </select>
-        <div className="flex flex-wrap gap-1.5">
-          {c.methods.map((mm, i) => (
-            <label key={mm} className="cursor-pointer">
-              <input type="radio" name="method" value={mm} defaultChecked={i === 0} className="peer sr-only" />
-              <span className="block rounded-full border border-border px-3 py-1.5 text-xs peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground">{mm}</span>
-            </label>
-          ))}
+        <h2 className="font-semibold">{title}</h2>
+        <div>
+          <p className={step}><span className={num}>1</span>Country</p>
+          <Pick label="Country" value={c.code} onChange={setCc} className="w-full" options={COUNTRIES.map((x) => ({ value: x.code, label: x.name, hint: x.currency }))} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
-          <input name="amount" type="number" step="0.01" min="1" placeholder="Amount" className={input} required aria-label="Amount" />
-          <input type="hidden" name="currency" value={c.currency} />
-          <span className="grid place-items-center rounded-[6px] bg-secondary px-3 text-sm font-medium">{c.currency}</span>
+        <div>
+          <p className={step}><span className={num}>2</span>Method</p>
+          <div role="radiogroup" aria-label="Method" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {c.methods.map((mm) => {
+              const Icon = METHOD_ICON[methodType(mm)];
+              const on = mm === method;
+              return (
+                <button key={mm} type="button" role="radio" aria-checked={on} onClick={() => setPicked(mm)}
+                  className={`flex min-w-0 flex-col items-start gap-1.5 rounded-[6px] border p-2.5 text-left transition-colors ${on ? "border-primary bg-secondary" : "border-border hover:bg-muted"}`}>
+                  <Icon className={`h-4 w-4 ${on ? "text-primary" : "text-muted-foreground"}`} />
+                  <span className="w-full truncate text-xs font-semibold">{mm}</span>
+                  <span className="w-full truncate text-[11px] text-muted-foreground">{settlement(kind, mm).eta}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <input name="counterparty" placeholder={titles[kind][1]} className={input} required aria-label={titles[kind][1]} />
+        <div>
+          <p className={step}><span className={num}>3</span>Amount</p>
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
+            <input name="amount" type="number" step="0.01" min="1" placeholder="0.00" className={input} required aria-label="Amount" />
+            <span className="grid place-items-center rounded-[6px] bg-secondary px-3 text-sm font-medium">{c.currency}</span>
+          </div>
+        </div>
+        <div>
+          <p className={step}><span className={num}>4</span>{method} information</p>
+          <div key={type} className="grid gap-2 sm:grid-cols-2">
+            {fields.map((f, i) => (
+              <input key={f.name} name={f.name} placeholder={f.placeholder} aria-label={f.label} required maxLength={f.maxLength ?? 40}
+                {...(f.inputMode ? { inputMode: f.inputMode } : {})} {...(f.pattern ? { pattern: f.pattern, title: f.label } : {})}
+                className={`${input} ${fields.length % 2 === 1 && i === fields.length - 1 ? "sm:col-span-2" : ""}`} />
+            ))}
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3 rounded-[6px] bg-muted px-3 py-2.5 text-sm">
+          <span className="text-muted-foreground">{kind === "payin" ? "Arrives in your wallet" : "Arrives"}</span>
+          <span className="font-semibold">{eta}</span>
+        </div>
         <button disabled={m.isPending} className="w-full rounded-full bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
-          {m.isPending ? "Processing…" : kind === "payin" ? "Simulate pay-in" : kind === "payout" ? "Send payout" : "Withdraw"}
+          {m.isPending ? "Processing…" : kind === "payin" ? "Submit deposit" : kind === "payout" ? "Send payout" : "Submit withdrawal"}
         </button>
-        {kind === "payin" && <p className="text-xs text-muted-foreground">Sandbox: no real money moves. Payments complete instantly.</p>}
+        <p className="text-xs text-muted-foreground">Sandbox: no real money moves.</p>
       </form>
-      <div className={card}><h2 className="font-semibold">{kind === "payin" ? "Deposit" : kind === "payout" ? "Payout" : "Withdrawal"} history</h2><TxTable rows={(tx.data ?? []).filter((t) => t.kind === kind)} /></div>
+      <div className={card + " min-w-0"}><h2 className="font-semibold">{kind === "payin" ? "Deposit" : kind === "payout" ? "Payout" : "Withdrawal"} history</h2><TxTable rows={(tx.data ?? []).filter((t) => t.kind === kind)} /></div>
     </div>
   );
 }

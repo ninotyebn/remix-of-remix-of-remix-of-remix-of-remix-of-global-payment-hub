@@ -172,7 +172,7 @@ function Home() {
   "reference": "ORDER-1029"
 }
 
-→ 200 { "status": "completed", "id": "TX9F3A2C1B" }`}</pre>
+→ 200 { "status": "successful", "id": "TX9F3A2C1B" }`}</pre>
         </div>
       </section>
 

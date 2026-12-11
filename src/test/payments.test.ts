@@ -13,7 +13,7 @@ describe("payout / withdraw rule", () => {
 
 import { filterTransactions, transactionsCsv, walletBalances } from "@/lib/payments";
 
-const row = (o: Partial<Parameters<typeof transactionsCsv>[0][number]>) => ({ id: "1", kind: "payin", method: "Card", amount: 10, currency: "KES", counterparty: null, status: "completed", reference: "r", created_at: "2026-12-10T12:00:00", ...o });
+const row = (o: Partial<Parameters<typeof transactionsCsv>[0][number]>) => ({ id: "1", kind: "payin", method: "Card", amount: 10, currency: "KES", counterparty: null, status: "successful", reference: "r", created_at: "2026-12-10T12:00:00", ...o });
 
 describe("wallets", () => {
   it("shows an added wallet at zero and keeps balances from transactions", () => {
@@ -25,7 +25,7 @@ describe("transaction filters", () => {
   const rows = [row({ id: "a" }), row({ id: "b", kind: "payout", status: "failed", created_at: "2026-12-05T12:00:00" })];
   it("filters by type, status and date range (inclusive)", () => {
     expect(filterTransactions(rows, { type: "payout" }).map((r) => r.id)).toEqual(["b"]);
-    expect(filterTransactions(rows, { status: "completed" }).map((r) => r.id)).toEqual(["a"]);
+    expect(filterTransactions(rows, { status: "successful" }).map((r) => r.id)).toEqual(["a"]);
     expect(filterTransactions(rows, { from: "2026-12-06" }).map((r) => r.id)).toEqual(["a"]);
     expect(filterTransactions(rows, { from: "2026-12-05", to: "2026-12-05" }).map((r) => r.id)).toEqual(["b"]);
     expect(filterTransactions(rows, { type: "all", status: "" })).toHaveLength(2);
@@ -45,5 +45,23 @@ describe("overview balance", () => {
     const wallets: [string, number][] = [["USD", 100], ["KES", 12900]];
     expect(totalIn(wallets, "USD")).toBeCloseTo(200);
     expect(totalIn(wallets, "KES")).toBeCloseTo(25800);
+  });
+});
+
+import { settlement } from "@/lib/payments";
+
+describe("deposit and withdrawal timing", () => {
+  it("completes every deposit immediately", () => {
+    expect(settlement("payin", "Bank transfer")).toEqual({ status: "successful", eta: "Immediately" });
+    expect(settlement("payin", "Card")).toEqual({ status: "successful", eta: "Immediately" });
+  });
+  it("pays mobile money withdrawals immediately", () => {
+    expect(settlement("withdraw", "M-Pesa")).toEqual({ status: "successful", eta: "Immediately" });
+  });
+  it("leaves bank withdrawals with the bank for 1-3 working days", () => {
+    expect(settlement("withdraw", "Bank transfer")).toEqual({ status: "with bank", eta: "1\u20133 working days" });
+  });
+  it("says other methods depend on the provider", () => {
+    expect(settlement("withdraw", "Card").eta).toBe("Depends on the provider");
   });
 });

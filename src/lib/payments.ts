@@ -80,3 +80,24 @@ export function convert(amount: number, from: string, to: string): number {
 export function totalIn(balances: [string, number][], currency: string): number {
   return balances.reduce((sum, [c, v]) => sum + convert(v, c, currency), 0);
 }
+
+export const MOBILE_MONEY = ["M-Pesa", "Airtel Money", "Tigo Pesa", "HaloPesa", "MTN MoMo", "Vodafone Cash", "AirtelTigo Money", "Zamtel Kwacha", "Opay", "Paybill", "Till number"];
+export const BANK_METHODS = ["Bank transfer", "ACH", "SEPA", "Faster Payments", "Instant EFT", "iDEAL", "USSD"];
+
+export type MethodType = "mobile" | "bank" | "card" | "other";
+
+export function methodType(method: string): MethodType {
+  if (MOBILE_MONEY.includes(method)) return "mobile";
+  if (BANK_METHODS.includes(method)) return "bank";
+  return method === "Card" ? "card" : "other";
+}
+
+/**
+ * Status and timing of a new transaction. Deposits and mobile money are immediate; bank takes 1-3 working days; the rest depends on the provider.
+ * The database trigger set_transaction_status applies the same status rule; keep MOBILE_MONEY in sync with it.
+ */
+export function settlement(kind: string, method: string): { status: "successful" | "with bank"; eta: string } {
+  const type = methodType(method);
+  if (kind === "payin" || type === "mobile") return { status: "successful", eta: "Immediately" };
+  return { status: "with bank", eta: type === "bank" ? "1\u20133 working days" : "Depends on the provider" };
+}

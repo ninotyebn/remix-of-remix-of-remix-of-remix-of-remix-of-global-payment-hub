@@ -42,3 +42,5 @@ use the editor.
 - Phone numbers are normalised with toE164 in src/lib/phone.ts and saved to profiles.phone by the handle_new_user trigger. Why: one stored format, and users cannot edit the column directly.
 - Wallet balances come from useBalances (opened rows in public.wallets + transaction currencies, via walletBalances in src/lib/payments.ts); transaction filters and CSV export use filterTransactions/transactionsCsv there, with filter state in the dashboard URL search. Why: one balance and filter rule for every screen, covered by tests.
 - Deposit and Withdraw are their own dashboard tabs (?tab=deposit, ?tab=withdraw); old balance action links resolve to them in Dashboard. Why: one page per money action, old links keep working.
+- A transaction's status is set by the set_transaction_status database trigger (clients cannot choose it); settlement() in src/lib/payments.ts mirrors it for the timing text, so change the method lists in both. Why: status must be enforced server-side.
+- Deposit/withdraw forms never ask for a full card number, only cardholder name and last 4 digits. Why: card data must not be stored in transactions.counterparty.
