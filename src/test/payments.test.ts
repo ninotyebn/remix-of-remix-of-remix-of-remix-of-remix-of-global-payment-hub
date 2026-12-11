@@ -10,3 +10,30 @@ describe("payout / withdraw rule", () => {
     expect(canMoveMoneyOut("verified")).toBe(true);
   });
 });
+
+import { filterTransactions, transactionsCsv, walletBalances } from "@/lib/payments";
+
+const row = (o: Partial<Parameters<typeof transactionsCsv>[0][number]>) => ({ id: "1", kind: "payin", method: "Card", amount: 10, currency: "KES", counterparty: null, status: "completed", reference: "r", created_at: "2026-12-10T12:00:00", ...o });
+
+describe("wallets", () => {
+  it("shows an added wallet at zero and keeps balances from transactions", () => {
+    expect(walletBalances([{ kind: "payin", amount: 4500, currency: "KES" }, { kind: "payout", amount: 500, currency: "KES" }], ["USD"])).toEqual([["USD", 0], ["KES", 4000]]);
+  });
+});
+
+describe("transaction filters", () => {
+  const rows = [row({ id: "a" }), row({ id: "b", kind: "payout", status: "failed", created_at: "2026-12-05T12:00:00" })];
+  it("filters by type, status and date range (inclusive)", () => {
+    expect(filterTransactions(rows, { type: "payout" }).map((r) => r.id)).toEqual(["b"]);
+    expect(filterTransactions(rows, { status: "completed" }).map((r) => r.id)).toEqual(["a"]);
+    expect(filterTransactions(rows, { from: "2026-12-06" }).map((r) => r.id)).toEqual(["a"]);
+    expect(filterTransactions(rows, { from: "2026-12-05", to: "2026-12-05" }).map((r) => r.id)).toEqual(["b"]);
+    expect(filterTransactions(rows, { type: "all", status: "" })).toHaveLength(2);
+  });
+  it("exports one line per transaction and neutralises formula cells", () => {
+    const csv = transactionsCsv([row({ counterparty: "+254712345678" }), row({ counterparty: 'Doe, "J"' })]).split("\r\n");
+    expect(csv).toHaveLength(3);
+    expect(csv[1]).toContain("'+254712345678");
+    expect(csv[2]).toContain('"Doe, ""J"""');
+  });
+});

@@ -4,15 +4,15 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
-  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Snowflake, FlaskConical,
+  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Snowflake, FlaskConical, Download,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { COUNTRIES, CURRENCIES, canMoveMoneyOut, fmt } from "@/lib/payments";
+import { COUNTRIES, CURRENCIES, canMoveMoneyOut, filterTransactions, fmt, transactionsCsv, walletBalances } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional() }),
+  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional() }),
   head: () => ({ meta: [
     { title: "Dashboard — Livra Payment" },
     { name: "description", content: "Manage your Livra Payment balances, pay-ins, payouts and virtual cards." },
@@ -60,6 +60,66 @@ function useTx() {
       return (data ?? []) as Tx[];
     },
   });
+}
+
+function useWallets() {
+  return useQuery({
+    queryKey: ["wallets"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("wallets").select("currency").order("created_at");
+      if (error) throw error;
+      return (data ?? []).map((w) => w.currency);
+    },
+  });
+}
+/** Wallet balances: opened wallets plus currencies with activity; a USD wallet stands in until there is one. */
+function useBalances(): [string, number][] {
+  const tx = useTx();
+  const wallets = useWallets();
+  return useMemo(() => {
+    const b = walletBalances(tx.data ?? [], wallets.data ?? []);
+    return b.length ? b : [["USD", 0]];
+  }, [tx.data, wallets.data]);
+}
+
+function AddWallet() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const have = new Set(useBalances().map(([c]) => c));
+  const options = CURRENCIES.filter((c) => !have.has(c));
+  const add = useMutation({
+    mutationFn: async (currency: string) => {
+      const { error } = await supabase.from("wallets").insert({ currency });
+      if (error) throw error;
+      return currency;
+    },
+    onSuccess: (currency) => { toast.success(`${currency} wallet added`); setOpen(false); qc.invalidateQueries({ queryKey: ["wallets"] }); },
+    onError: (e: Error) => toast.error(e.message.includes("duplicate") ? "You already have that wallet." : e.message),
+  });
+  return (
+    <>
+      <Button size="sm" className="rounded-[6px]" onClick={() => setOpen(true)}><Plus />Add wallet</Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="w-[calc(100%_-_2rem)] max-w-sm rounded-[8px] sm:rounded-[8px]">
+          <DialogHeader><DialogTitle>Add wallet</DialogTitle><DialogDescription>Choose the currency for your new wallet.</DialogDescription></DialogHeader>
+          {options.length === 0 ? <p className="text-sm text-muted-foreground">You already have a wallet in every available currency.</p> : (
+            <form className="space-y-4" onSubmit={(e) => {
+              e.preventDefault();
+              const c = z.string().regex(/^[A-Z]{3}$/).safeParse(new FormData(e.currentTarget).get("currency"));
+              if (!c.success) { toast.error("Choose a currency"); return; }
+              add.mutate(c.data);
+            }}>
+              <div><label className="text-xs text-muted-foreground" htmlFor="w-currency">Currency</label>
+                <select id="w-currency" name="currency" className={input}>
+                  {options.map((c) => <option key={c} value={c}>{c} — {COUNTRIES.filter((x) => x.currency === c).map((x) => x.name).join(", ")}</option>)}
+                </select></div>
+              <Button type="submit" disabled={add.isPending} className="w-full rounded-[6px]">{add.isPending ? "Adding…" : "Add"}</Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }
 
 function Dashboard() {
@@ -117,6 +177,7 @@ function Dashboard() {
               <h1 className="truncate text-lg font-semibold">{TABS.find((t) => t.id === tab)?.label ?? "Overview"}</h1>
             </div>
             <div className="flex items-center gap-2">
+              {tab === "balance" && <AddWallet />}
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground"><FlaskConical className="h-3.5 w-3.5" />Sandbox</span>
               <button onClick={signOut} className="rounded-full p-2 text-muted-foreground md:hidden" aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
             </div>
@@ -130,7 +191,7 @@ function Dashboard() {
 
           {tab === "overview" && <Overview verified={verified} />}
           {tab === "balance" && <Balance action={action} verified={verified} country={country} />}
-          {tab === "transactions" && <Transactions type={search.type ?? "all"} />}
+          {tab === "transactions" && <Transactions />}
           {tab === "methods" && <Methods country={country} />}
           {tab === "utilities" && <Utilities verified={verified} country={country} />}
           {tab === "cards" && <Cards />}
@@ -144,16 +205,11 @@ function Dashboard() {
 }
 
 function Balance({ action, verified, country }: { action: string; verified: boolean; country: string }) {
-  const tx = useTx();
-  const balances = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const t of tx.data ?? []) m[t.currency] = (m[t.currency] ?? 0) + (t.kind === "payin" ? 1 : -1) * Number(t.amount);
-    return Object.entries(m);
-  }, [tx.data]);
+  const balances = useBalances();
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {(balances.length ? balances : [["USD", 0] as [string, number]]).map(([c, v]) => (
+        {balances.map(([c, v]) => (
           <div key={c} className={card}>
             <p className="text-xs text-muted-foreground">{c} wallet</p>
             <p className="mt-2 break-words text-2xl font-bold">{fmt(v, c)}</p>
@@ -169,18 +225,46 @@ function Balance({ action, verified, country }: { action: string; verified: bool
   );
 }
 
-function Transactions({ type }: { type: string }) {
+function Transactions() {
+  const f = Route.useSearch();
+  const navigate = Route.useNavigate();
   const tx = useTx();
-  const rows = (tx.data ?? []).filter((t) => type === "all" || t.kind === type);
-  const types = [["all", "All"], ["payin", "Pay-ins"], ["payout", "Payouts"], ["withdraw", "Withdrawals"]] as const;
+  const all = tx.data ?? [];
+  const rows = filterTransactions(all, f);
+  const statuses = Array.from(new Set(all.map((t) => t.status))).sort();
+  const filtered = Boolean(f.from || f.to || (f.type && f.type !== "all") || (f.status && f.status !== "all"));
+  const set = (key: "type" | "status" | "from" | "to", value: string) =>
+    navigate({ to: ".", replace: true, search: (prev) => { const { [key]: _old, ...rest } = prev; return value && value !== "all" ? { ...rest, [key]: value } : rest; } });
+  function exportCsv() {
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + transactionsCsv(rows)], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `livra-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const field = "rounded-[6px] border border-input bg-card px-2.5 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring";
+  const lab = "grid gap-1 text-xs text-muted-foreground";
   return (
-    <div className={card}>
-      <div className="flex flex-wrap gap-1.5">
-        {types.map(([id, label]) => (
-          <Link key={id} to="/dashboard" search={{ tab: "transactions", type: id }} className={`rounded-full px-3 py-1.5 text-xs ${type === id ? "bg-primary text-primary-foreground" : "bg-secondary"}`}>{label}</Link>
-        ))}
+    <div className={card + " min-w-0"}>
+      <div className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap">
+        <label className={lab}>From<input type="date" value={f.from ?? ""} max={f.to || undefined} onChange={(e) => set("from", e.target.value)} className={field} /></label>
+        <label className={lab}>To<input type="date" value={f.to ?? ""} min={f.from || undefined} onChange={(e) => set("to", e.target.value)} className={field} /></label>
+        <label className={lab}>Type
+          <select value={f.type ?? "all"} onChange={(e) => set("type", e.target.value)} className={field}>
+            <option value="all">All types</option><option value="payin">Pay-ins</option><option value="payout">Payouts</option><option value="withdraw">Withdrawals</option>
+          </select></label>
+        <label className={lab}>Status
+          <select value={f.status ?? "all"} onChange={(e) => set("status", e.target.value)} className={field}>
+            <option value="all">All statuses</option>{statuses.map((s) => <option key={s} value={s} className="capitalize">{s.charAt(0).toUpperCase() + s.slice(1)}</option>)}
+          </select></label>
+        {filtered && <Button asChild variant="ghost" size="sm"><Link to="/dashboard" search={{ tab: "transactions" }}>Clear filters</Link></Button>}
+        <Button size="sm" variant="outline" className="rounded-[6px] text-foreground sm:ml-auto" disabled={rows.length === 0} onClick={exportCsv}><Download />Export</Button>
       </div>
-      <TxTable rows={rows} />
+      <p className="mt-3 text-xs text-muted-foreground">{rows.length} of {all.length} transactions</p>
+      <TxTable rows={rows} empty={all.length > 0 ? "No transactions match these filters." : undefined} />
     </div>
   );
 }
@@ -298,11 +382,7 @@ function Overview({ verified }: { verified: boolean }) {
     if (error) throw error;
     return data ?? [];
   } });
-  const balances = useMemo(() => {
-    const m: Record<string, number> = {};
-    for (const t of tx.data ?? []) m[t.currency] = (m[t.currency] ?? 0) + (t.kind === "payin" ? 1 : -1) * Number(t.amount);
-    return Object.entries(m);
-  }, [tx.data]);
+  const balances = useBalances();
   const payins = (tx.data ?? []).filter((t) => t.kind === "payin").length;
   const payouts = (tx.data ?? []).filter((t) => t.kind === "payout").length;
   const customers = new Set((tx.data ?? []).map((t) => t.counterparty?.trim()).filter(Boolean)).size;
@@ -318,7 +398,7 @@ function Overview({ verified }: { verified: boolean }) {
         <section aria-label="Balance summary" className="min-w-0 rounded-[8px] border border-border bg-ink p-5 text-ink-foreground">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-medium opacity-80">Wallet balance</h2><Wallet className="h-5 w-5 shrink-0" /></div>
           <div className="mt-4 min-h-16 space-y-1">
-            {(balances.length ? balances : [["USD", 0] as [string, number]]).map(([c, v]) => <p key={c} className="break-words text-3xl font-semibold">{fmt(v, c)}</p>)}
+            {balances.map(([c, v]) => <p key={c} className="break-words text-3xl font-semibold">{fmt(v, c)}</p>)}
           </div>
           <WalletActions verified={verified} />
         </section>
@@ -340,9 +420,9 @@ function Overview({ verified }: { verified: boolean }) {
   );
 }
 
-function TxTable({ rows }: { rows: Tx[] }) {
+function TxTable({ rows, empty }: { rows: Tx[]; empty?: string | undefined }) {
   const [selected, setSelected] = useState<Tx | null>(null);
-  if (rows.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">No transactions yet. Try a sandbox pay-in.</p>;
+  if (rows.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">{empty ?? "No transactions yet. Try a sandbox pay-in."}</p>;
   return (
     <>
       <div className="mt-3 overflow-x-auto">

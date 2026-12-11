@@ -24,3 +24,46 @@ export function canMoveMoneyOut(status: string | null | undefined): boolean {
 export function fmt(amount: number, currency: string) {
   return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
 }
+
+export type TxLike = { id: string; kind: string; method: string; amount: number; currency: string; counterparty: string | null; status: string; reference: string; created_at: string };
+
+/** One balance per wallet: wallets the user opened first, then any other currency with money movement. Pay-ins add, the rest subtract. */
+export function walletBalances(tx: Pick<TxLike, "kind" | "amount" | "currency">[], opened: string[]): [string, number][] {
+  const m = new Map<string, number>(opened.map((c) => [c, 0]));
+  for (const t of tx) m.set(t.currency, (m.get(t.currency) ?? 0) + (t.kind === "payin" ? 1 : -1) * Number(t.amount));
+  return [...m];
+}
+
+export type TxFilter = { type?: string | undefined; status?: string | undefined; from?: string | undefined; to?: string | undefined };
+
+/** Calendar day (YYYY-MM-DD) of a timestamp in the viewer's time zone. */
+export function localDay(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** Filters by type, status and an inclusive date range; empty or "all" means no filter. */
+export function filterTransactions<T extends Pick<TxLike, "kind" | "status" | "created_at">>(rows: T[], f: TxFilter): T[] {
+  const on = (v: string | undefined) => v !== undefined && v !== "" && v !== "all";
+  return rows.filter((t) => {
+    if (on(f.type) && t.kind !== f.type) return false;
+    if (on(f.status) && t.status !== f.status) return false;
+    const day = localDay(t.created_at);
+    if (on(f.from) && day < (f.from ?? "")) return false;
+    if (on(f.to) && day > (f.to ?? "")) return false;
+    return true;
+  });
+}
+
+/** CSV export; cells that a spreadsheet would run as a formula are prefixed with an apostrophe. */
+export function transactionsCsv(rows: TxLike[]): string {
+  const cell = (v: string | number | null) => {
+    let s = String(v ?? "");
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const head = ["ID", "Reference", "Date", "Type", "Status", "Amount", "Currency", "Method", "Customer"];
+  const lines = rows.map((t) => [t.id, t.reference, new Date(t.created_at).toISOString(), t.kind, t.status, Number(t.amount), t.currency, t.method, t.counterparty].map(cell).join(","));
+  return [head.join(","), ...lines].join("\r\n");
+}
