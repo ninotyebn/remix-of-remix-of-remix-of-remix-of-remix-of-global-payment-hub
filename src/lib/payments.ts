@@ -101,3 +101,22 @@ export function settlement(kind: string, method: string): { status: "successful"
   if (kind === "payin" || type === "mobile") return { status: "successful", eta: "Immediately" };
   return { status: "with bank", eta: type === "bank" ? "1\u20133 working days" : "Depends on the provider" };
 }
+
+export const UTILITY_TYPES = ["Airtime", "Electricity", "Water", "TV", "Internet"] as const;
+/** Bill providers per country and utility type (sandbox catalogue). */
+export const UTILITIES: Record<string, Partial<Record<(typeof UTILITY_TYPES)[number], string[]>>> = {
+  KE: { Airtime: ["Safaricom", "Airtel KE", "Telkom"], Electricity: ["KPLC Prepaid", "KPLC Postpaid"], Water: ["Nairobi Water"], TV: ["DStv", "GOtv", "StarTimes", "Zuku"], Internet: ["Safaricom Home", "Zuku Fibre"] },
+  TZ: { Airtime: ["Vodacom", "Tigo", "Airtel TZ"], Electricity: ["TANESCO LUKU"], Water: ["DAWASA"], TV: ["DStv", "Azam TV"] },
+  UG: { Airtime: ["MTN UG", "Airtel UG"], Electricity: ["UMEME Yaka"], Water: ["NWSC"], TV: ["DStv", "GOtv"] },
+  RW: { Airtime: ["MTN RW", "Airtel RW"], Electricity: ["REG Cash Power"], Water: ["WASAC"] },
+  NG: { Airtime: ["MTN NG", "Glo", "Airtel NG", "9mobile"], Electricity: ["IKEDC", "EKEDC", "AEDC"], TV: ["DStv", "GOtv", "StarTimes"], Internet: ["Spectranet", "Smile"] },
+  GH: { Airtime: ["MTN GH", "Vodafone GH", "AirtelTigo"], Electricity: ["ECG Prepaid"], Water: ["Ghana Water"], TV: ["DStv"] },
+  ZA: { Airtime: ["Vodacom", "MTN ZA", "Cell C"], Electricity: ["Eskom Prepaid"], TV: ["DStv"], Internet: ["Telkom", "Rain"] },
+  ZM: { Airtime: ["MTN ZM", "Airtel ZM", "Zamtel"], Electricity: ["ZESCO"], TV: ["DStv", "GOtv"] },
+  US: { Electricity: ["Con Edison", "PG&E"], Internet: ["Comcast Xfinity", "AT&T"] },
+  GB: { Electricity: ["British Gas", "Octopus Energy"], Water: ["Thames Water"], Internet: ["BT", "Virgin Media"] },
+};
+export function utilitiesFor(country: string, type?: string): { type: string; provider: string }[] {
+  const all = Object.entries(UTILITIES[country] ?? {}).flatMap(([t, ps]) => (ps ?? []).map((provider) => ({ type: t, provider })));
+  return type && type !== "all" ? all.filter((u) => u.type === type) : all;
+}

@@ -14,6 +14,46 @@ export type Database = {
   }
   public: {
     Tables: {
+      bills: {
+        Row: {
+          account_ref: string | null
+          amount: number | null
+          category: string
+          country: string
+          created_at: string
+          currency: string
+          description: string | null
+          id: string
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_ref?: string | null
+          amount?: number | null
+          category: string
+          country: string
+          created_at?: string
+          currency: string
+          description?: string | null
+          id?: string
+          name: string
+          user_id?: string
+        }
+        Update: {
+          account_ref?: string | null
+          amount?: number | null
+          category?: string
+          country?: string
+          created_at?: string
+          currency?: string
+          description?: string | null
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       payment_links: {
         Row: {
           active: boolean

@@ -7,13 +7,14 @@ import {
   Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { UTILITY_TYPES, utilitiesFor } from "@/lib/payments";
 import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, methodType, settlement, totalIn, transactionsCsv, walletBalances, type MethodType } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional() }),
+  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional(), view: z.string().optional(), ucountry: z.string().optional(), utype: z.string().optional() }),
   head: () => ({ meta: [
     { title: "Dashboard — Livra Payment" },
     { name: "description", content: "Manage your Livra Payment balances, pay-ins, payouts and virtual cards." },
@@ -176,10 +177,20 @@ function Dashboard() {
           <p className="mt-6 px-3 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Menu</p>
           <nav className="mt-2 space-y-0.5">
             {TABS.map((t) => (
-              <Link key={t.id} to="/dashboard" search={{ tab: t.id }}
+              <div key={t.id}>
+              <Link to="/dashboard" search={{ tab: t.id }}
                 className={`flex items-center gap-2.5 rounded-[6px] px-3 py-2 text-sm ${tab === t.id ? "bg-primary text-primary-foreground" : "text-secondary-foreground hover:bg-secondary"}`}>
                 <t.icon className="h-4 w-4" />{t.label}
               </Link>
+              {t.id === "utilities" && tab === "utilities" && (
+                <div className="ml-5 mt-0.5 space-y-0.5 border-l border-border pl-2">
+                  {UTIL_VIEWS.map(([v, l]) => (
+                    <Link key={v} to="/dashboard" search={{ tab: "utilities", view: v }}
+                      className={`block rounded-[6px] px-3 py-1.5 text-sm ${(search.view ?? "overview") === v ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:bg-secondary"}`}>{l}</Link>
+                  ))}
+                </div>
+              )}
+              </div>
             ))}
           </nav>
           <div className="mt-auto rounded-[8px] bg-muted p-3">
@@ -303,14 +314,154 @@ function Methods({ country }: { country: string }) {
   );
 }
 
+const UTIL_VIEWS = [["overview", "Overview"], ["create", "Create bill"], ["history", "History"]] as const;
+type Bill = { id: string; name: string; category: string; country: string; currency: string; amount: number | null; account_ref: string | null; description: string | null; created_at: string };
+function useBills() {
+  return useQuery({ queryKey: ["bills"], queryFn: async () => { const { data, error } = await supabase.from("bills").select("*").order("created_at", { ascending: false }); if (error) throw error; return (data ?? []) as Bill[]; } });
+}
+const COUNTRY_OPTIONS: Option[] = COUNTRIES.map((c) => ({ value: c.code, label: c.name, hint: c.currency }));
+const TYPE_OPTIONS: Option[] = [{ value: "all", label: "All types" }, ...UTILITY_TYPES.map((t) => ({ value: t, label: t })), { value: "Other", label: "Other" }];
+
 function Utilities({ verified, country }: { verified: boolean; country: string }) {
+  const search = Route.useSearch();
+  const view = search.view ?? "overview";
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-1 md:hidden">
+        {UTIL_VIEWS.map(([v, l]) => <Link key={v} to="/dashboard" search={{ tab: "utilities", view: v }} className={`rounded-full px-3 py-1.5 text-xs ${view === v ? "bg-primary text-primary-foreground" : "bg-card"}`}>{l}</Link>)}
+      </div>
+      {view === "create" ? <CreateBill country={country} /> : view === "history" ? <UtilityHistory /> : <UtilityOverview verified={verified} country={country} />}
+    </div>
+  );
+}
+
+function UtilityOverview({ verified, country }: { verified: boolean; country: string }) {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const cc = search.ucountry ?? country;
+  const type = search.utype ?? "all";
+  const c = COUNTRIES.find((x) => x.code === cc) ?? COUNTRIES[0];
+  const cur = c?.currency ?? "USD";
+  const bills = useBills();
+  const mine = (bills.data ?? []).filter((b) => b.country === cc && (type === "all" || b.category === type));
+  const list = utilitiesFor(cc, type);
+  const [pay, setPay] = useState<{ provider: string; type: string; amount?: number | null; account?: string | null } | null>(null);
+  const set = (k: "ucountry" | "utype", v: string) => navigate({ to: "/dashboard", search: { ...search, tab: "utilities", [k]: v } });
+  return (
+    <>
+      <div className={card + " grid gap-3 sm:grid-cols-[minmax(0,1fr)_200px_180px] sm:items-end"}>
+        <div className="min-w-0"><h2 className="font-semibold">Utilities</h2><p className="text-sm text-muted-foreground">Airtime, power, water, TV and internet for {c?.name}.</p></div>
+        <Pick label="Country" options={COUNTRY_OPTIONS} value={cc} onChange={(v) => set("ucountry", v)} />
+        <Pick label="Type" options={TYPE_OPTIONS} value={type} onChange={(v) => set("utype", v)} />
+      </div>
+      {!verified && <Locked what="Bill payments" />}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {list.map((u) => (
+          <button key={u.provider} disabled={!verified} onClick={() => setPay(u)} className="rounded-[8px] border border-border bg-card p-4 text-left hover:border-primary disabled:opacity-60">
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{u.type}</p>
+            <p className="mt-1 truncate font-semibold">{u.provider}</p>
+          </button>
+        ))}
+        {mine.map((b) => (
+          <button key={b.id} disabled={!verified} onClick={() => setPay({ provider: b.name, type: b.category, amount: b.amount, account: b.account_ref })} className="rounded-[8px] border border-dashed border-primary/50 bg-card p-4 text-left hover:border-primary disabled:opacity-60">
+            <p className="text-[11px] uppercase tracking-wide text-primary">Your bill · {b.category}</p>
+            <p className="mt-1 truncate font-semibold">{b.name}</p>
+            {b.amount != null && <p className="text-xs text-muted-foreground">{fmt(b.amount, b.currency)}</p>}
+          </button>
+        ))}
+        {list.length + mine.length === 0 && <p className="col-span-full py-6 text-center text-sm text-muted-foreground">No utilities of this type here yet. <Link to="/dashboard" search={{ tab: "utilities", view: "create" }} className="text-primary underline">Create your own bill</Link></p>}
+      </div>
+      <PayBill item={pay} currency={cur} onClose={() => setPay(null)} />
+    </>
+  );
+}
+
+function PayBill({ item, currency, onClose }: { item: { provider: string; type: string; amount?: number | null; account?: string | null } | null; currency: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: async (f: FormData) => {
+      const amount = Number(f.get("amount"));
+      const account = String(f.get("account") ?? "").trim();
+      if (!(amount > 0) || !account) throw new Error("Enter an amount and account number");
+      const { error } = await supabase.from("transactions").insert({ kind: "payout", method: `${item?.type}: ${item?.provider}`, amount, currency, counterparty: account });
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Bill paid"); qc.invalidateQueries({ queryKey: ["transactions"] }); onClose(); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="w-[calc(100%_-_2rem)] max-w-md rounded-[8px]">
+        <DialogHeader><DialogTitle>Pay {item?.provider}</DialogTitle><DialogDescription>{item?.type} · paid from your {currency} wallet</DialogDescription></DialogHeader>
+        <form key={item?.provider} onSubmit={(e) => { e.preventDefault(); m.mutate(new FormData(e.currentTarget)); }} className="space-y-3">
+          <label className="block text-sm">{item?.type === "Airtime" ? "Phone number" : "Account / meter number"}<input name="account" defaultValue={item?.account ?? ""} required className={input + " mt-1"} /></label>
+          <label className="block text-sm">Amount ({currency})<input name="amount" type="number" min="1" step="any" defaultValue={item?.amount ?? ""} required className={input + " mt-1"} /></label>
+          <Button type="submit" disabled={m.isPending} className="w-full rounded-[6px]">{m.isPending ? "Paying…" : "Pay bill"}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CreateBill({ country }: { country: string }) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [cc, setCc] = useState(country);
+  const [cat, setCat] = useState<string>("Electricity");
+  const cur = COUNTRIES.find((x) => x.code === cc)?.currency ?? "USD";
+  const m = useMutation({
+    mutationFn: async (f: FormData) => {
+      const name = String(f.get("name") ?? "").trim();
+      const amt = String(f.get("amount") ?? "");
+      if (!name) throw new Error("Give the bill a name");
+      const { error } = await supabase.from("bills").insert({ name, category: cat, country: cc, currency: cur, amount: amt ? Number(amt) : null, account_ref: String(f.get("account") ?? "").trim() || null, description: String(f.get("description") ?? "").trim() || null });
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Bill created"); qc.invalidateQueries({ queryKey: ["bills"] }); navigate({ to: "/dashboard", search: { tab: "utilities", view: "history" } }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); m.mutate(new FormData(e.currentTarget)); }} className={card + " grid max-w-3xl gap-4 sm:grid-cols-2"}>
+      <div className="sm:col-span-2"><h2 className="font-semibold">Create your own bill</h2><p className="text-sm text-muted-foreground">Your customers and team can pay it like any utility.</p></div>
+      <label className="block text-sm sm:col-span-2">Bill name<input name="name" required maxLength={120} placeholder="e.g. Estate service charge" className={input + " mt-1"} /></label>
+      <div className="text-sm"><span>Type</span><Pick label="Bill type" options={TYPE_OPTIONS.slice(1)} value={cat} onChange={setCat} className="mt-1 w-full" /></div>
+      <div className="text-sm"><span>Country</span><Pick label="Bill country" options={COUNTRY_OPTIONS} value={cc} onChange={setCc} className="mt-1 w-full" /></div>
+      <label className="block text-sm">Amount ({cur}, optional)<input name="amount" type="number" min="1" step="any" className={input + " mt-1"} /></label>
+      <label className="block text-sm">Account / reference (optional)<input name="account" className={input + " mt-1"} /></label>
+      <label className="block text-sm sm:col-span-2">Description (optional)<textarea name="description" rows={2} className={input + " mt-1"} /></label>
+      <Button type="submit" disabled={m.isPending} className="rounded-[6px] sm:col-span-2 sm:w-40">{m.isPending ? "Creating…" : "Create bill"}</Button>
+    </form>
+  );
+}
+
+function UtilityHistory() {
+  const bills = useBills();
+  const qc = useQueryClient();
+  const tx = useTx();
+  const paid = (tx.data ?? []).filter((t) => t.kind === "payout" && /^(Airtime|Electricity|Water|TV|Internet|Other): /.test(t.method));
+  const del = useMutation({
+    mutationFn: async (id: string) => { const { error } = await supabase.from("bills").delete().eq("id", id); if (error) throw error; },
+    onSuccess: () => { toast.success("Bill removed"); qc.invalidateQueries({ queryKey: ["bills"] }); },
+  });
   return (
     <div className="space-y-4">
       <div className={card}>
-        <h2 className="font-semibold">Airtime & bill payments</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Buy airtime, pay Paybill and Till numbers from your wallet.</p>
+        <h2 className="font-semibold">Bill payments</h2>
+        <div className="mt-3"><TxTable rows={paid} empty="No bill payments yet." /></div>
       </div>
-      {verified ? <MoveMoney kind="payout" country={country} /> : <Locked what="Airtime and bill payments" />}
+      <div className={card}>
+        <h2 className="font-semibold">Your bills</h2>
+        {(bills.data ?? []).length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No bills created yet.</p> : (
+          <ul className="mt-3 divide-y divide-border">
+            {(bills.data ?? []).map((b) => (
+              <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2.5">
+                <div className="min-w-0"><p className="truncate text-sm font-medium">{b.name}</p><p className="truncate text-xs text-muted-foreground">{b.category} · {COUNTRIES.find((c) => c.code === b.country)?.name ?? b.country} · {b.amount != null ? fmt(b.amount, b.currency) : "Any amount"}</p></div>
+                <button onClick={() => del.mutate(b.id)} className="rounded-full px-2 py-1 text-xs text-destructive hover:bg-destructive/10">Remove</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <h2 className="px-1 font-semibold">Payment links</h2>
       <Links />
     </div>

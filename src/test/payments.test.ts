@@ -65,3 +65,12 @@ describe("deposit and withdrawal timing", () => {
     expect(settlement("withdraw", "Card").eta).toBe("Depends on the provider");
   });
 });
+
+import { utilitiesFor } from "@/lib/payments";
+describe("utilitiesFor", () => {
+  it("lists providers of a country, optionally by type", () => {
+    expect(utilitiesFor("KE", "Electricity").map((u) => u.provider)).toEqual(["KPLC Prepaid", "KPLC Postpaid"]);
+    expect(utilitiesFor("RW").some((u) => u.provider === "KPLC Prepaid")).toBe(false);
+    expect(utilitiesFor("XX")).toEqual([]);
+  });
+});

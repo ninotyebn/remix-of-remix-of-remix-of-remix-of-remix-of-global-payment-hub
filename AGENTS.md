@@ -44,3 +44,4 @@ use the editor.
 - Deposit and Withdraw are their own dashboard tabs (?tab=deposit, ?tab=withdraw); old balance action links resolve to them in Dashboard. Why: one page per money action, old links keep working.
 - A transaction's status is set by the set_transaction_status database trigger (clients cannot choose it); settlement() in src/lib/payments.ts mirrors it for the timing text, so change the method lists in both. Why: status must be enforced server-side.
 - Deposit/withdraw forms never ask for a full card number, only cardholder name and last 4 digits. Why: card data must not be stored in transactions.counterparty.
+- Utilities has sub-pages via ?view= (overview/create/history); provider catalogue is UTILITIES/utilitiesFor in src/lib/payments.ts; business-made bills live in public.bills; bill payments are payout transactions with method "<Type>: <Provider>". Why: payouts stay gated by the existing RLS and history filters on that prefix.
