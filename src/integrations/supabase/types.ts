@@ -91,6 +91,48 @@ export type Database = {
         }
         Relationships: []
       }
+      card_transfers: {
+        Row: {
+          amount: number
+          card_id: string
+          created_at: string
+          currency: string
+          direction: string
+          id: string
+          reference: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          card_id: string
+          created_at?: string
+          currency: string
+          direction: string
+          id?: string
+          reference?: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          card_id?: string
+          created_at?: string
+          currency?: string
+          direction?: string
+          id?: string
+          reference?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "card_transfers_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "virtual_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_links: {
         Row: {
           active: boolean
@@ -304,6 +346,10 @@ export type Database = {
       submit_verification: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      transfer_card_funds: {
+        Args: { p_amount: number; p_card_id: string; p_direction: string }
+        Returns: string
       }
     }
     Enums: {

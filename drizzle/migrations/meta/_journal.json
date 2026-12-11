@@ -15,6 +15,20 @@
       "when": 1796998424313,
       "tag": "0001_card_holder_details",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796999802890,
+      "tag": "0002_card_wallet_transfers",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796999848107,
+      "tag": "0003_index_card_transfer_history",
+      "breakpoints": true
     }
   ]
 }

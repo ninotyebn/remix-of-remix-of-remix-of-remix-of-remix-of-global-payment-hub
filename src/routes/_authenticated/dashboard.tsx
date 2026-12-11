@@ -9,7 +9,7 @@ import {
 import { PhoneInput } from "@/components/phone-input";
 import { toE164 } from "@/lib/phone";
 import { supabase } from "@/integrations/supabase/client";
-import { CARD_TEMPLATES, cardBackground } from "@/lib/cards";
+import { CARD_TEMPLATES, cardBackground, cardFunds, fundedWallets } from "@/lib/cards";
 import { convert, UTILITY_TYPES, utilitiesFor, mergePriceList } from "@/lib/payments";
 import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, methodType, settlement, totalIn, transactionsCsv, walletBalances, type MethodType } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
@@ -104,11 +104,12 @@ function useWallets() {
 function useBalances(): [string, number][] {
   const tx = useTx();
   const wallets = useWallets();
+  const transfers = useCardTransfers();
   return useMemo(() => {
-    if (!tx.data || !wallets.data) return [];
-    const b = walletBalances(tx.data, wallets.data);
+    if (!tx.data || !wallets.data || !transfers.data) return [];
+    const b = fundedWallets(walletBalances(tx.data, wallets.data), transfers.data);
     return b.length ? b : [["USD", 0]];
-  }, [tx.data, wallets.data]);
+  }, [tx.data, wallets.data, transfers.data]);
 }
 
 function AddWallet() {
@@ -942,6 +943,60 @@ function useCards() {
   return useQuery({ queryKey: ["cards"], queryFn: async () => { const { data, error } = await supabase.from("virtual_cards").select("*").order("created_at"); if (error) throw error; return (data ?? []) as VCard[]; } });
 }
 
+function useCardTransfers() {
+  return useQuery({ queryKey: ["card-transfers"], queryFn: async () => {
+    const { data, error } = await supabase.from("card_transfers").select("id,card_id,direction,amount,currency,reference,created_at").order("created_at", { ascending: false });
+    if (error) throw error;
+    return data ?? [];
+  } });
+}
+
+function CardFunding({ c, balance }: { c: VCard; balance: number }) {
+  const qc = useQueryClient();
+  const profile = useProfile();
+  const wallets = useBalances();
+  const [direction, setDirection] = useState<"topup" | "pullout" | null>(null);
+  const [amount, setAmount] = useState("");
+  const verified = canMoveMoneyOut(profile.data?.verification_status);
+  const available = direction === "topup" ? wallets.find(([currency]) => currency === c.currency)?.[1] ?? 0 : balance;
+  const transfer = useMutation({
+    mutationFn: async () => {
+      if (!direction) throw new Error("Choose a transfer action");
+      const value = Number(amount);
+      if (!Number.isFinite(value) || value <= 0 || Math.abs(value * 100 - Math.round(value * 100)) > 0.000001) throw new Error("Enter a positive amount with at most two decimal places");
+      const { error } = await supabase.rpc("transfer_card_funds", { p_card_id: c.id, p_direction: direction, p_amount: value });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      toast.success(direction === "topup" ? "Card topped up" : "Funds returned to your balance");
+      setDirection(null); setAmount("");
+      await Promise.all([qc.invalidateQueries({ queryKey: ["card-transfers"] }), qc.invalidateQueries({ queryKey: ["transactions"] }), qc.invalidateQueries({ queryKey: ["card-tx"] })]);
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  return <>
+    <div className="border-b border-border py-4">
+      <p className="text-xs text-muted-foreground">Card balance</p>
+      <p className="mt-1 text-2xl font-semibold">{fmt(balance, c.currency)}</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button className="rounded-[6px]" onClick={() => { setAmount(""); setDirection("topup"); }}><Plus className="h-4 w-4" />Top up</Button>
+        <Button variant="outline" className="rounded-[6px]" onClick={() => { setAmount(""); setDirection("pullout"); }}><ArrowUpRight className="h-4 w-4" />Pull out to balance</Button>
+      </div>
+    </div>
+    <Dialog open={direction !== null} onOpenChange={(open) => { if (!open && !transfer.isPending) setDirection(null); }}>
+      <DialogContent className="w-[calc(100%_-_2rem)] rounded-[8px] sm:max-w-sm">
+        <DialogHeader><DialogTitle>{direction === "topup" ? "Top up card" : "Pull out to balance"}</DialogTitle><DialogDescription>{direction === "topup" ? `From your ${c.currency} wallet to ${c.label}.` : `From ${c.label} to your ${c.currency} wallet.`}</DialogDescription></DialogHeader>
+        {!verified ? <div className="space-y-3"><p className="text-sm text-muted-foreground">Verify your account before transferring card funds.</p><Button asChild><Link to="/dashboard" search={{ tab: "settings" }}><ShieldCheck />Verify account</Link></Button></div> : c.frozen ? <p className="text-sm text-muted-foreground">Unfreeze this card before transferring funds.</p> : <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); transfer.mutate(); }}>
+          <p className="text-sm text-muted-foreground">Available {direction === "topup" ? "wallet" : "card"} balance <span className="font-semibold text-foreground">{fmt(available, c.currency)}</span></p>
+          <div><label htmlFor="card-transfer-amount" className="text-xs text-muted-foreground">Amount ({c.currency})</label><input id="card-transfer-amount" className={input} type="number" min="0.01" max={Math.max(0, available)} step="0.01" required value={amount} onChange={(e) => setAmount(e.target.value)} /></div>
+          <p className="text-xs text-muted-foreground">Sandbox · Transfers complete immediately.</p>
+          <Button type="submit" disabled={transfer.isPending || available <= 0} className="w-full rounded-[6px]">{transfer.isPending ? "Transferring…" : direction === "topup" ? "Confirm top up" : "Confirm pull out"}</Button>
+        </form>}
+      </DialogContent>
+    </Dialog>
+  </>;
+}
+
 function CardFace({ c, big = false }: { c: Pick<VCard, "label" | "last4" | "spend_limit" | "currency" | "frozen" | "template" | "color" | "bg_image" | "logo_url">; big?: boolean }) {
   return (
     <div style={{ background: cardBackground(c) }} className={`relative aspect-[1.586] w-full overflow-hidden rounded-[10px] text-white shadow-md ${big ? "p-6" : "p-4"} ${c.frozen ? "opacity-60 grayscale" : ""}`}>
@@ -1068,6 +1123,7 @@ function CardList() {
 function CardDetails({ id }: { id: string }) {
   const qc = useQueryClient();
   const q = useCards();
+  const transfers = useCardTransfers();
   const c = (q.data ?? []).find((x) => x.id === id);
   const tx = useQuery({ queryKey: ["card-tx", id], queryFn: async () => { const { data, error } = await supabase.from("transactions").select("id,kind,method,amount,currency,counterparty,status,reference,created_at").eq("card_id", id).order("created_at", { ascending: false }); if (error) throw error; return data ?? []; } });
   const freeze = useMutation({
@@ -1076,19 +1132,22 @@ function CardDetails({ id }: { id: string }) {
   });
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (!c) return <p className={card + " text-sm"}>Card not found. <Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-primary underline">Back to cards</Link></p>;
+  const balance = cardFunds(id, transfers.data ?? [], tx.data ?? [], c.currency);
+  const history: Tx[] = [...(tx.data ?? []), ...(transfers.data ?? []).filter((t) => t.card_id === id).map((t) => ({ id: t.id, kind: t.direction === "topup" ? "payin" : "payout", method: t.direction === "topup" ? "Card top up" : "Pull out to balance", amount: t.amount, currency: t.currency, counterparty: `${c.label} · ${c.currency} wallet`, status: "successful", reference: t.reference, created_at: t.created_at }))].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const rows: [string, string][] = [["Card name", c.label], ["Name on card", c.holder_name ?? "—"], ["Linked phone", c.phone ?? "—"], ["Email", c.email ?? "—"], ["Billing address", [c.billing_address, c.billing_city, c.postal_code, c.billing_country].filter(Boolean).join(", ") || "—"], ["Number", `•••• •••• •••• ${c.last4}`], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="space-y-3">
         <Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-sm text-muted-foreground hover:text-foreground">← All cards</Link>
         <CardFace c={c} big />
+        {transfers.isLoading || tx.isLoading ? <p className="py-4 text-sm text-muted-foreground">Loading card balance…</p> : transfers.isError || tx.isError ? <p className="py-4 text-sm text-destructive">Unable to load card balance. Please reload.</p> : <CardFunding c={c} balance={balance} />}
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" className="rounded-[6px]" onClick={() => freeze.mutate({ frozen: !c.frozen })}><Snowflake className="h-4 w-4" />{c.frozen ? "Unfreeze" : "Freeze"}</Button>
           <Button asChild className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "cards", view: "edit", card: c.id }}><Palette className="h-4 w-4" />Edit design</Link></Button>
         </div>
         <dl className={card + " space-y-2 text-sm"}>{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>
       </div>
-      <div className={card}><h2 className="font-semibold">Card transactions</h2><div className="mt-3"><TxTable rows={tx.data ?? []} empty="No purchases on this card yet." /></div></div>
+      <div className={card}><h2 className="font-semibold">Card transactions</h2><div className="mt-3"><TxTable rows={history} empty="No transactions on this card yet." /></div></div>
     </div>
   );
 }

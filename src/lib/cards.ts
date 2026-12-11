@@ -16,5 +16,19 @@ export type CardDesign = { template?: string | null; color?: string | null; bg_i
 export function cardBackground(d: CardDesign): string {
   if (d.bg_image) return `center / cover no-repeat url("${d.bg_image}")`;
   if (d.color) return d.color;
-  return (CARD_TEMPLATES.find((t) => t.id === d.template) ?? CARD_TEMPLATES[0]!).bg;
+  return (CARD_TEMPLATES.find((t) => t.id === d.template) ?? CARD_TEMPLATES[0])?.bg ?? "";
+}
+
+export type CardTransfer = { card_id: string; direction: string; amount: number; currency: string };
+
+/** Internal funding moves money between a wallet and card, never creating money. */
+export function fundedWallets(wallets: [string, number][], transfers: CardTransfer[]): [string, number][] {
+  const balances = new Map(wallets);
+  for (const t of transfers) balances.set(t.currency, (balances.get(t.currency) ?? 0) + (t.direction === "topup" ? -1 : 1) * Number(t.amount));
+  return [...balances];
+}
+
+export function cardFunds(id: string, transfers: CardTransfer[], purchases: { kind: string; amount: number; currency: string }[], currency: string): number {
+  const funded = transfers.filter((t) => t.card_id === id && t.currency === currency).reduce((sum, t) => sum + (t.direction === "topup" ? 1 : -1) * Number(t.amount), 0);
+  return funded - purchases.filter((t) => t.currency === currency).reduce((sum, t) => sum + (t.kind === "payin" ? -1 : 1) * Number(t.amount), 0);
 }
