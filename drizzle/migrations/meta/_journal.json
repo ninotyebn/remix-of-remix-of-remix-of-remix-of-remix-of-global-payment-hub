@@ -1,27 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1796988251797,
-      "tag": "0000_business_bills",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1796988887439,
-      "tag": "0001_airtime_prices",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796989466764,
-      "tag": "0002_price_list_types",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }
