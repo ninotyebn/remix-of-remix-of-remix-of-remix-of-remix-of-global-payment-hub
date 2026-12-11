@@ -105,3 +105,25 @@ describe("cardBackground", () => {
     expect(cardBackground({ template: "nope" })).toContain("#3b2f9e");
   });
 });
+
+import { linkMethods, unlockedFiles, ALL_METHODS } from "@/lib/payments";
+describe("payment link methods", () => {
+  it("offers only the owner's chosen methods", () => {
+    expect(linkMethods(["M-Pesa", "Card"])).toEqual(["M-Pesa", "Card"]);
+  });
+  it("offers every method when the owner picked none", () => {
+    expect(linkMethods([])).toEqual(ALL_METHODS);
+  });
+});
+describe("paid content", () => {
+  const items = [
+    { id: "f", parent_id: null, kind: "folder" }, { id: "a", parent_id: "f", kind: "file" },
+    { id: "s", parent_id: "f", kind: "folder" }, { id: "b", parent_id: "s", kind: "file" }, { id: "c", parent_id: null, kind: "file" },
+  ];
+  it("unlocks every file inside a paid folder, including sub-folders", () => {
+    expect(unlockedFiles(items, "f").map((i) => i.id)).toEqual(["a", "b"]);
+  });
+  it("unlocks only the paid file", () => {
+    expect(unlockedFiles(items, "c").map((i) => i.id)).toEqual(["c"]);
+  });
+});

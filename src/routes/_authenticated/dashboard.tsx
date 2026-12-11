@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
-  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download, Palette, Upload,
+  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download, Palette, Upload, FolderOpen, Link2,
 } from "lucide-react";
+import { ContentLibrary, PaymentLinks } from "@/components/sell";
 import { PhoneInput } from "@/components/phone-input";
 import { toE164 } from "@/lib/phone";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional(), view: z.string().optional(), ucountry: z.string().optional(), utype: z.string().optional(), uprovider: z.string().optional(), card: z.string().optional() }),
+  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional(), view: z.string().optional(), ucountry: z.string().optional(), utype: z.string().optional(), uprovider: z.string().optional(), card: z.string().optional(), folder: z.string().optional() }),
   head: () => ({ meta: [
     { title: "Dashboard — Livra Payment" },
     { name: "description", content: "Manage your Livra Payment balances, pay-ins, payouts and virtual cards." },
@@ -39,11 +40,13 @@ const TABS = [
   { id: "methods", label: "Payment methods", icon: Globe2 },
   { id: "utilities", label: "Utilities", icon: Zap },
   { id: "cards", label: "Virtual cards", icon: CreditCard },
+  { id: "content", label: "Content", icon: FolderOpen },
+  { id: "links", label: "Payment links", icon: Link2 },
   { id: "developer", label: "Developer", icon: Code2 },
   { id: "settings", label: "Settings", icon: Settings },
 ] as const;
 // Old links (?tab=payin etc.) map onto the new sections.
-const LEGACY: Record<string, [string, string?]> = { payin: ["deposit"], payout: ["balance", "send"], exchange: ["balance", "exchange"], links: ["utilities"], verify: ["settings"] };
+const LEGACY: Record<string, [string, string?]> = { payin: ["deposit"], payout: ["balance", "send"], exchange: ["balance", "exchange"], verify: ["settings"] };
 
 type Tx = { id: string; kind: string; method: string; amount: number; currency: string; counterparty: string | null; status: string; reference: string; created_at: string; card_id?: string | null };
 
@@ -248,6 +251,8 @@ function Dashboard() {
           {tab === "methods" && <Methods country={country} />}
           {tab === "utilities" && <Utilities verified={verified} country={country} />}
           {tab === "cards" && <Cards />}
+          {tab === "content" && <ContentLibrary folder={search.folder} />}
+          {tab === "links" && <PaymentLinks />}
           {tab === "developer" && <Developer userId={p?.id ?? ""} />}
           {tab === "settings" && <SettingsView profile={p} />}
           </div>
@@ -637,8 +642,6 @@ function UtilityHistory() {
           </ul>
         )}
       </div>
-      <h2 className="px-1 font-semibold">Payment links</h2>
-      <Links />
     </div>
   );
 }
@@ -1227,47 +1230,6 @@ function CardEdit({ id }: { id: string }) {
             <label className="mt-2 inline-flex cursor-pointer items-center gap-2 rounded-[6px] bg-secondary px-3 py-2 text-sm"><Upload className="h-4 w-4" />{busy === "logo_url" ? "Uploading…" : "Upload logo"}<input type="file" accept="image/*" className="sr-only" onChange={(e) => upload("logo_url", e.target.files?.[0])} /></label>
             {design.logo_url && <button type="button" onClick={() => set({ logo_url: null })} className="mt-1 block text-xs text-destructive">Remove logo</button>}</div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-function Links() {
-  const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["links"], queryFn: async () => { const { data, error } = await supabase.from("payment_links").select("*").order("created_at", { ascending: false }); if (error) throw error; return data ?? []; } });
-  const create = useMutation({
-    mutationFn: async (v: { title: string; amount: number; currency: string }) => { const { error } = await supabase.from("payment_links").insert(v); if (error) throw error; },
-    onSuccess: () => { toast.success("Payment link created"); qc.invalidateQueries({ queryKey: ["links"] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  return (
-    <div className="space-y-4">
-      <form className={card + " flex flex-wrap items-end gap-2"} onSubmit={(e) => {
-        e.preventDefault();
-        const p = z.object({ title: z.string().trim().min(2).max(80), amount: z.coerce.number().positive().max(10_000_000), currency: z.string().length(3) }).safeParse(Object.fromEntries(new FormData(e.currentTarget)));
-        if (!p.success) { toast.error("Enter a title and amount"); return; }
-        create.mutate(p.data); e.currentTarget.reset();
-      }}>
-        <div className="min-w-40 flex-1"><label className="text-xs text-muted-foreground">What is it for?</label><input name="title" placeholder="e.g. Consultation fee" className={input} /></div>
-        <div className="w-32"><label className="text-xs text-muted-foreground">Amount</label><input name="amount" type="number" step="0.01" className={input} /></div>
-        <div className="w-24"><p className="text-xs text-muted-foreground">Currency</p><Pick name="currency" label="Currency" defaultValue={CURRENCIES[0] ?? "USD"} options={CURRENCY_OPTIONS} className="h-[42px] w-full" /></div>
-        <button className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Create link</button>
-      </form>
-      <div className={card}>
-        {(q.data ?? []).length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No payment links yet.</p> : (
-          <ul className="divide-y divide-border">
-            {(q.data ?? []).map((l) => {
-              const url = `${typeof window !== "undefined" ? window.location.origin : ""}/pay/${l.slug}`;
-              return (
-                <li key={l.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
-                  <div className="min-w-0"><p className="truncate font-medium">{l.title}</p><p className="truncate font-mono text-xs text-muted-foreground">{url}</p></div>
-                  <div className="flex items-center gap-2"><span className="text-sm font-semibold">{fmt(Number(l.amount), l.currency)}</span>
-                    <button onClick={() => { navigator.clipboard.writeText(url); toast.success("Link copied"); }} className="rounded-full bg-secondary p-2" aria-label="Copy link"><Copy className="h-3.5 w-3.5" /></button></div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </div>
     </div>
   );

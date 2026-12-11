@@ -146,3 +146,21 @@ export function mergePriceList(country: string, custom: { id: string; utility_ty
   const mine = custom.map((c) => ({ type: c.utility_type, provider: c.network, face: Number(c.face_value), price: Number(c.price), custom: true, id: c.id }));
   return [...mine, ...std].sort((a, b) => a.type.localeCompare(b.type) || a.provider.localeCompare(b.provider) || a.face - b.face);
 }
+
+/** Every payment method offered in any supported country. */
+export const ALL_METHODS = Array.from(new Set(COUNTRIES.flatMap((c) => c.methods)));
+/** Methods a buyer may use on a payment link; an owner who picked none accepts all. */
+export function linkMethods(methods: string[] | null | undefined): string[] {
+  const own = (methods ?? []).filter((m) => ALL_METHODS.includes(m));
+  return own.length ? own : ALL_METHODS;
+}
+/** Files unlocked by paying for an item: the file itself, or every file inside a folder and its sub-folders. */
+export function unlockedFiles<T extends { id: string; parent_id: string | null; kind: string }>(items: T[], rootId: string): T[] {
+  const root = items.find((i) => i.id === rootId);
+  if (!root) return [];
+  if (root.kind === "file") return [root];
+  const out: T[] = [];
+  const walk = (pid: string) => items.filter((i) => i.parent_id === pid).forEach((i) => (i.kind === "file" ? out.push(i) : walk(i.id)));
+  walk(rootId);
+  return out;
+}

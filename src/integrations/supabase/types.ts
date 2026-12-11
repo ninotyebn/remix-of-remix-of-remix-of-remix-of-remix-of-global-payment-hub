@@ -133,13 +133,61 @@ export type Database = {
           },
         ]
       }
+      content_items: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          mime: string | null
+          name: string
+          parent_id: string | null
+          size: number | null
+          storage_path: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          mime?: string | null
+          name: string
+          parent_id?: string | null
+          size?: number | null
+          storage_path?: string | null
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          mime?: string | null
+          name?: string
+          parent_id?: string | null
+          size?: number | null
+          storage_path?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_items_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "content_items"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_links: {
         Row: {
           active: boolean
           amount: number
+          content_id: string | null
           created_at: string
           currency: string
+          description: string | null
           id: string
+          methods: string[]
           slug: string
           title: string
           user_id: string
@@ -148,9 +196,12 @@ export type Database = {
         Insert: {
           active?: boolean
           amount: number
+          content_id?: string | null
           created_at?: string
           currency?: string
+          description?: string | null
           id?: string
+          methods?: string[]
           slug?: string
           title: string
           user_id?: string
@@ -158,14 +209,25 @@ export type Database = {
         Update: {
           active?: boolean
           amount?: number
+          content_id?: string | null
           created_at?: string
           currency?: string
+          description?: string | null
           id?: string
+          methods?: string[]
           slug?: string
           title?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "payment_links_content_id_fkey"
+            columns: ["content_id"]
+            isOneToOne: false
+            referencedRelation: "content_items"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profiles: {
         Row: {
