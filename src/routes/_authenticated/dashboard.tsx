@@ -66,7 +66,7 @@ function Dashboard() {
   const search = Route.useSearch();
   const legacy = LEGACY[search.tab ?? ""];
   const tab = legacy ? legacy[0] : (search.tab ?? "overview");
-  const action = search.action ?? legacy?.[1] ?? "receive";
+  const action = search.action ?? legacy?.[1] ?? "";
   const navigate = useNavigate();
   const qc = useQueryClient();
   const profile = useProfile();
@@ -150,12 +150,6 @@ function Balance({ action, verified, country }: { action: string; verified: bool
     for (const t of tx.data ?? []) m[t.currency] = (m[t.currency] ?? 0) + (t.kind === "payin" ? 1 : -1) * Number(t.amount);
     return Object.entries(m);
   }, [tx.data]);
-  const actions = [
-    { id: "receive", label: "Deposit", locked: false },
-    { id: "send", label: "Send payout", locked: !verified },
-    { id: "withdraw", label: "Withdraw", locked: !verified },
-    { id: "exchange", label: "Exchange", locked: false },
-  ];
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -165,14 +159,6 @@ function Balance({ action, verified, country }: { action: string; verified: bool
             <p className="mt-2 break-words text-2xl font-bold">{fmt(v, c)}</p>
             <WalletActions verified={verified} />
           </div>
-        ))}
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {actions.map((a) => (
-          <Link key={a.id} to="/dashboard" search={{ tab: "balance", action: a.id }}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm ${action === a.id ? "bg-primary text-primary-foreground" : "bg-card"}`}>
-            {a.label}{a.locked && <Lock className="h-3 w-3 opacity-60" />}
-          </Link>
         ))}
       </div>
       {action === "receive" && <MoveMoney kind="payin" country={country} />}
