@@ -1,1 +1,0 @@
-CREATE INDEX card_transfers_card_id_idx ON public.card_transfers(card_id);

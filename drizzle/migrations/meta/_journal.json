@@ -1,48 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1796997883456,
-      "tag": "0000_card_designs",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1796998424313,
-      "tag": "0001_card_holder_details",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796999802890,
-      "tag": "0002_card_wallet_transfers",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1796999848107,
-      "tag": "0003_index_card_transfer_history",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1796999899475,
-      "tag": "0004_card_purchase_funding_accounting",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1797017387489,
-      "tag": "0005_card_number_expiry",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }
