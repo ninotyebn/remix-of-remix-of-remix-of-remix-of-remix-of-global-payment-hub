@@ -1007,17 +1007,18 @@ function CardFunding({ c, balance }: { c: VCard; balance: number }) {
   </>;
 }
 
-function CardFace({ c, big = false }: { c: Pick<VCard, "label" | "last4" | "spend_limit" | "currency" | "frozen" | "template" | "color" | "bg_image" | "logo_url">; big?: boolean }) {
+function CardFace({ c, big = false }: { c: Pick<VCard, "label" | "holder_name" | "created_at" | "last4" | "spend_limit" | "currency" | "frozen" | "template" | "color" | "bg_image" | "logo_url">; big?: boolean }) {
   return (
-    <div style={{ background: cardBackground(c) }} className={`relative aspect-[1.586] w-full overflow-hidden rounded-[10px] text-white shadow-md ${big ? "p-6" : "p-4"} ${c.frozen ? "opacity-60 grayscale" : ""}`}>
-      <div className="absolute inset-0 bg-black/15" />
-      <div className="relative flex h-full flex-col justify-between">
+    <div role="img" aria-label={`${c.label} card preview`} style={{ background: cardBackground(c) }} className={`card-preview relative aspect-[1.586] min-h-64 w-full overflow-hidden rounded-[8px] text-card-preview-foreground shadow-soft ${big ? "p-5" : "p-4"} ${c.frozen ? "grayscale" : ""}`}>
+      <div className="absolute inset-0 bg-card-preview-overlay" />
+      <div className="relative flex h-full min-h-54 flex-col justify-between gap-4">
         <div className="flex items-start justify-between gap-2">
-          {c.logo_url ? <img src={c.logo_url} alt="Card logo" className={`${big ? "h-9" : "h-7"} max-w-[45%] object-contain`} /> : <span className="text-sm font-bold">LIVRA</span>}
-          <span className="text-xs font-semibold opacity-90">{c.frozen ? "FROZEN" : "VISA"}</span>
+          <div className="min-w-0">{c.logo_url ? <img src={c.logo_url} alt="Card logo" className={`${big ? "h-9" : "h-7"} max-w-36 object-contain`} /> : <span className="text-sm font-bold">LIVRA PAYMENT</span>}<p className="mt-1 break-words text-xs opacity-90">{c.label}</p></div>
+          <span className="shrink-0 text-right text-xs font-semibold">VIRTUAL<span className="mt-1 block font-normal opacity-90">{c.frozen ? "Frozen" : "Active"}</span></span>
         </div>
-        <p className={`font-mono tracking-widest ${big ? "text-xl" : "text-sm"}`}>•••• •••• •••• {c.last4}</p>
-        <div className="flex items-end justify-between text-xs"><span className="truncate">{c.label}</span><span>Limit {fmt(Number(c.spend_limit), c.currency)}</span></div>
+        <div><p className="mb-1 text-[10px] opacity-80">CARD NUMBER</p><p className="whitespace-nowrap font-mono text-lg sm:text-xl">•••• •••• •••• {c.last4}</p></div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 text-xs"><div className="min-w-0"><p className="text-[10px] opacity-80">CARDHOLDER</p><p className="mt-1 break-words font-semibold uppercase">{c.holder_name || "Not provided"}</p></div><div className="text-right"><p className="text-[10px] opacity-80">CURRENCY</p><p className="mt-1 font-semibold">{c.currency}</p></div></div>
+        <div className="flex flex-wrap items-end justify-between gap-2 border-t border-card-preview-foreground/25 pt-2 text-xs"><div><p className="text-[10px] opacity-80">ISSUED</p><p className="mt-1">{new Date(c.created_at).toLocaleDateString(undefined, { month: "2-digit", year: "numeric" })}</p></div><div className="text-right"><p className="text-[10px] opacity-80">SPEND LIMIT</p><p className="mt-1 font-semibold">{fmt(Number(c.spend_limit), c.currency)}</p></div></div>
       </div>
     </div>
   );
@@ -1144,7 +1145,7 @@ function CardDetails({ id }: { id: string }) {
   if (!c) return <p className={card + " text-sm"}>Card not found. <Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-primary underline">Back to cards</Link></p>;
   const balance = cardFunds(id, transfers.data ?? [], tx.data ?? [], c.currency);
   const history: Tx[] = [...(tx.data ?? []), ...(transfers.data ?? []).filter((t) => t.card_id === id).map((t) => ({ id: t.id, kind: t.direction === "topup" ? "payin" : "payout", method: t.direction === "topup" ? "Card top up" : "Pull out to balance", amount: t.amount, currency: t.currency, counterparty: `${c.label} · ${c.currency} wallet`, status: "successful", reference: t.reference, created_at: t.created_at }))].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const rows: [string, string][] = [["Card name", c.label], ["Name on card", c.holder_name ?? "—"], ["Linked phone", c.phone ?? "—"], ["Email", c.email ?? "—"], ["Billing address", [c.billing_address, c.billing_city, c.postal_code, c.billing_country].filter(Boolean).join(", ") || "—"], ["Number", `•••• •••• •••• ${c.last4}`], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
+  const rows: [string, string][] = [["Card name", c.label], ["Name on card", c.holder_name ?? "—"], ["Linked phone", c.phone ?? "—"], ["Email", c.email ?? "—"], ["Billing address", [c.billing_address, c.billing_city, c.postal_code, c.billing_country].filter(Boolean).join(", ") || "—"], ["Number", `•••• •••• •••• ${c.last4}`], ["Expiry date", "Not issued in sandbox"], ["Security code", "Not issued in sandbox"], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">
@@ -1194,8 +1195,8 @@ function CardEdit({ id }: { id: string }) {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
-      <div className="space-y-3">
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-3">
         <Link to="/dashboard" search={{ tab: "cards", view: "details", card: id }} className="text-sm text-muted-foreground hover:text-foreground">← Back to card</Link>
         <CardFace c={{ ...c, ...design }} big />
         <p className="text-xs text-muted-foreground">Preview. This design shows on the cards list and on the card details page.</p>
@@ -1204,7 +1205,7 @@ function CardEdit({ id }: { id: string }) {
           <Button className="rounded-[6px]" disabled={save.isPending || busy !== ""} onClick={() => save.mutate()}>{save.isPending ? "Saving…" : "Save design"}</Button>
         </div>
       </div>
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <div className={card}>
           <h2 className="font-semibold">Templates</h2>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
