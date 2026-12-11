@@ -13,4 +13,4 @@
 # Sign-in page
 - [x] Full-screen layout with a curved graphic box.
 - [x] Sign-up phone field with flag images, country code and country search.
-- [ ] Cloudflare Turnstile check on sign-in and sign-up (waits on the Secret key).
+- [x] Cloudflare Turnstile check on sign-in and sign-up.
