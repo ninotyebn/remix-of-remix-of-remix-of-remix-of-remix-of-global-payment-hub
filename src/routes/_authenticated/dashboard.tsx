@@ -28,6 +28,8 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutGrid },
+  { id: "deposit", label: "Deposit", icon: ArrowDownLeft },
+  { id: "withdraw", label: "Withdraw", icon: ArrowUpRight },
   { id: "balance", label: "Balance", icon: Wallet },
   { id: "transactions", label: "Transactions", icon: ArrowLeftRight },
   { id: "methods", label: "Payment methods", icon: Globe2 },
@@ -37,7 +39,7 @@ const TABS = [
   { id: "settings", label: "Settings", icon: Settings },
 ] as const;
 // Old links (?tab=payin etc.) map onto the new sections.
-const LEGACY: Record<string, [string, string?]> = { payin: ["balance", "receive"], payout: ["balance", "send"], withdraw: ["balance", "withdraw"], exchange: ["balance", "exchange"], links: ["utilities"], verify: ["settings"] };
+const LEGACY: Record<string, [string, string?]> = { payin: ["deposit"], payout: ["balance", "send"], exchange: ["balance", "exchange"], links: ["utilities"], verify: ["settings"] };
 
 type Tx = { id: string; kind: string; method: string; amount: number; currency: string; counterparty: string | null; status: string; reference: string; created_at: string };
 
@@ -148,8 +150,10 @@ function AddWallet() {
 function Dashboard() {
   const search = Route.useSearch();
   const legacy = LEGACY[search.tab ?? ""];
-  const tab = legacy ? legacy[0] : (search.tab ?? "overview");
   const action = search.action ?? legacy?.[1] ?? "";
+  const asked = legacy ? legacy[0] : (search.tab ?? "overview");
+  // Old balance links for deposit and withdraw open their own pages.
+  const tab = asked === "balance" && action === "receive" ? "deposit" : asked === "balance" && action === "withdraw" ? "withdraw" : asked;
   const navigate = useNavigate();
   const qc = useQueryClient();
   const profile = useProfile();
@@ -213,6 +217,8 @@ function Dashboard() {
           </div>
 
           {tab === "overview" && <Overview verified={verified} />}
+          {tab === "deposit" && <MoveMoney kind="payin" country={country} />}
+          {tab === "withdraw" && (verified ? <MoveMoney kind="withdraw" country={country} /> : <Locked what="Withdrawals" />)}
           {tab === "balance" && <Balance action={action} verified={verified} country={country} />}
           {tab === "transactions" && <Transactions />}
           {tab === "methods" && <Methods country={country} />}
@@ -240,9 +246,7 @@ function Balance({ action, verified, country }: { action: string; verified: bool
           </div>
         ))}
       </div>
-      {action === "receive" && <MoveMoney kind="payin" country={country} />}
       {action === "send" && (verified ? <MoveMoney kind="payout" country={country} /> : <Locked what="Payouts" />)}
-      {action === "withdraw" && (verified ? <MoveMoney kind="withdraw" country={country} /> : <Locked what="Withdrawals" />)}
       {action === "exchange" && <Exchange />}
     </div>
   );
@@ -386,8 +390,8 @@ const input = "w-full rounded-[6px] border border-input bg-card px-3 py-2.5 text
 function WalletActions({ verified }: { verified: boolean }) {
   return (
     <div className="mt-4 grid grid-cols-2 gap-2">
-      <Button asChild size="sm" className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "balance", action: "receive" }}><Plus />Deposit</Link></Button>
-      <Button asChild size="sm" variant="outline" className="rounded-[6px] text-foreground"><Link to="/dashboard" search={{ tab: "balance", action: "withdraw" }}>{verified ? <ArrowUpRight /> : <Lock />}Withdraw</Link></Button>
+      <Button asChild size="sm" className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "deposit" }}><Plus />Deposit</Link></Button>
+      <Button asChild size="sm" variant="outline" className="rounded-[6px] text-foreground"><Link to="/dashboard" search={{ tab: "withdraw" }}>{verified ? <ArrowUpRight /> : <Lock />}Withdraw</Link></Button>
     </div>
   );
 }
@@ -505,7 +509,7 @@ function MoveMoney({ kind, country }: { kind: "payin" | "payout" | "withdraw"; c
     onSuccess: () => { toast.success(kind === "payin" ? "Sandbox payment received" : "Transfer sent"); qc.invalidateQueries({ queryKey: ["transactions"] }); },
     onError: (e: Error) => toast.error(e.message.includes("row-level") ? "Your account must be verified first." : e.message),
   });
-  const titles = { payin: ["Collect a payment", "Customer phone / card"], payout: ["Send a payout", "Recipient phone / account"], withdraw: ["Withdraw to bank or wallet", "Your bank account / wallet"] } as const;
+  const titles = { payin: ["Deposit money", "Customer phone / card"], payout: ["Send a payout", "Recipient phone / account"], withdraw: ["Withdraw to bank or wallet", "Your bank account / wallet"] } as const;
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
       <form className={card + " space-y-3"} onSubmit={(e) => {
@@ -537,7 +541,7 @@ function MoveMoney({ kind, country }: { kind: "payin" | "payout" | "withdraw"; c
         </button>
         {kind === "payin" && <p className="text-xs text-muted-foreground">Sandbox: no real money moves. Payments complete instantly.</p>}
       </form>
-      <div className={card}><h2 className="font-semibold capitalize">{kind} history</h2><TxTable rows={(tx.data ?? []).filter((t) => t.kind === kind)} /></div>
+      <div className={card}><h2 className="font-semibold">{kind === "payin" ? "Deposit" : kind === "payout" ? "Payout" : "Withdrawal"} history</h2><TxTable rows={(tx.data ?? []).filter((t) => t.kind === kind)} /></div>
     </div>
   );
 }
