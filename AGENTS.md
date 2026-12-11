@@ -34,4 +34,6 @@ use the editor.
 - Users cannot change profiles.verification_status (column-level grants); they move to 'pending' only via submit_verification(). Why: prevent self-verification.
 - Dashboard is one route with ?tab= sections. Why: compact single dashboard.
 
-- Dashboard uses a full-width shell with a sticky desktop sidebar and shared wallet action links; keep overview shortcuts on the existing tab/action navigation so verification checks remain centralized.
+- Dashboard uses a full-width shell with a sticky desktop sidebar and shared wallet action links; keep wallet actions on the existing tab/action navigation so verification checks remain centralized.
+
+- Transaction tables share a record-details dialog and read only the selected transaction fields; this keeps details consistent across overview and history without extra requests.

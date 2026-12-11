@@ -3,3 +3,9 @@
 - [x] Add Balance, Pay-ins, Payouts and Cards overview summaries with page buttons.
 - [x] Add Deposit and Withdraw buttons to wallet holders, keeping verification checks.
 - [x] Verify signed-in navigation and desktop/mobile layout.
+
+# Overview refinement
+- [x] Remove summary footer buttons; widen the classic wallet and compact the other summaries.
+- [x] Add a customer summary and slightly rounded transaction section.
+- [x] Show transaction price, ID, customer, date and status with clickable details.
+- [x] Verify populated transaction details and desktop/mobile layout.

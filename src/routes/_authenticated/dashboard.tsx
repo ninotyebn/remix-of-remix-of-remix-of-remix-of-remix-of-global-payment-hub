@@ -4,11 +4,12 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import {
-  ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Snowflake, FlaskConical,
+  Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Snowflake, FlaskConical,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { COUNTRIES, CURRENCIES, canMoveMoneyOut, fmt } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional() }),
@@ -299,7 +300,7 @@ function WalletActions({ verified }: { verified: boolean }) {
   return (
     <div className="mt-4 grid grid-cols-2 gap-2">
       <Button asChild size="sm" className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "balance", action: "receive" }}><Plus />Deposit</Link></Button>
-      <Button asChild size="sm" variant="outline" className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "balance", action: "withdraw" }}>{verified ? <ArrowUpRight /> : <Lock />}Withdraw</Link></Button>
+      <Button asChild size="sm" variant="outline" className="rounded-[6px] text-foreground"><Link to="/dashboard" search={{ tab: "balance", action: "withdraw" }}>{verified ? <ArrowUpRight /> : <Lock />}Withdraw</Link></Button>
     </div>
   );
 }
@@ -318,32 +319,34 @@ function Overview({ verified }: { verified: boolean }) {
   }, [tx.data]);
   const payins = (tx.data ?? []).filter((t) => t.kind === "payin").length;
   const payouts = (tx.data ?? []).filter((t) => t.kind === "payout").length;
+  const customers = new Set((tx.data ?? []).map((t) => t.counterparty?.trim()).filter(Boolean)).size;
   const summaries = [
-    { label: "Pay-ins", value: payins, detail: "Payments received", icon: ArrowDownLeft, tab: "balance", action: "receive", button: "Open pay-ins" },
-    { label: "Payouts", value: payouts, detail: "Payments sent", icon: ArrowUpRight, tab: "balance", action: "send", button: "Open payouts" },
-    { label: "Cards", value: cards.data?.length ?? 0, detail: "Virtual cards", icon: CreditCard, tab: "cards", button: "Manage cards" },
+    { label: "Pay-ins", value: payins, detail: "Payments received", icon: ArrowDownLeft },
+    { label: "Payouts", value: payouts, detail: "Payments sent", icon: ArrowUpRight },
+    { label: "Cards", value: cards.data?.length ?? 0, detail: "Virtual cards", icon: CreditCard },
+    { label: "Customers", value: customers, detail: "Transaction customers", icon: Users },
   ];
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <section aria-label="Balance summary" className={card + " flex min-w-0 flex-col"}>
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-medium text-muted-foreground">Balance</h2><Wallet className="h-5 w-5 shrink-0 text-primary" /></div>
-          <div className="mt-3 min-h-16 space-y-1">
-            {(balances.length ? balances : [["USD", 0] as [string, number]]).map(([c, v]) => <p key={c} className="break-words text-2xl font-bold">{fmt(v, c)}</p>)}
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)]">
+        <section aria-label="Balance summary" className="min-w-0 rounded-[8px] border border-border bg-ink p-5 text-ink-foreground">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-medium opacity-80">Wallet balance</h2><Wallet className="h-5 w-5 shrink-0" /></div>
+          <div className="mt-4 min-h-16 space-y-1">
+            {(balances.length ? balances : [["USD", 0] as [string, number]]).map(([c, v]) => <p key={c} className="break-words text-3xl font-semibold">{fmt(v, c)}</p>)}
           </div>
           <WalletActions verified={verified} />
-          <Button asChild variant="ghost" size="sm" className="mt-3 w-full justify-between rounded-[6px] border-t border-border"><Link to="/dashboard" search={{ tab: "balance" }}>View balances<ArrowRight /></Link></Button>
         </section>
-        {summaries.map((s) => (
-          <section key={s.label} aria-label={s.label + " summary"} className={card + " flex min-w-0 flex-col"}>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-medium text-muted-foreground">{s.label}</h2><s.icon className="h-5 w-5 shrink-0 text-primary" /></div>
-            <p className="mt-3 text-3xl font-bold">{s.value}</p>
-            <p className="mt-1 text-xs text-muted-foreground">{s.detail}</p>
-            <Button asChild variant="ghost" size="sm" className="mt-auto w-full justify-between rounded-[6px] border-t border-border pt-3"><Link to="/dashboard" search={{ tab: s.tab, ...(s.action ? { action: s.action } : {}) }}>{s.button}<ArrowRight /></Link></Button>
-          </section>
-        ))}
+        <div className="grid min-w-0 grid-cols-2 gap-3">
+          {summaries.map((s) => (
+            <section key={s.label} aria-label={s.label + " summary"} className="min-w-0 rounded-[8px] border border-border bg-card px-4 py-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="min-w-0 text-xs font-medium text-muted-foreground">{s.label}</h2><s.icon className="h-4 w-4 shrink-0 text-primary" /></div>
+              <p className="mt-2 text-2xl font-semibold">{s.value}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{s.detail}</p>
+            </section>
+          ))}
+        </div>
       </div>
-      <section className="border-t border-border bg-card px-4 py-4 sm:px-5">
+      <section className="min-w-0 rounded-[8px] border border-border bg-card px-4 py-4 sm:px-5">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><h2 className="min-w-0 font-semibold">Recent transactions</h2><Button asChild variant="ghost" size="sm"><Link to="/dashboard" search={{ tab: "transactions" }}>View all<ArrowRight /></Link></Button></div>
         <TxTable rows={(tx.data ?? []).slice(0, 8)} />
       </section>
@@ -352,24 +355,45 @@ function Overview({ verified }: { verified: boolean }) {
 }
 
 function TxTable({ rows }: { rows: Tx[] }) {
+  const [selected, setSelected] = useState<Tx | null>(null);
   if (rows.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">No transactions yet. Try a sandbox pay-in.</p>;
   return (
-    <div className="mt-3 overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-2">Reference</th><th>Type</th><th>Method</th><th>To / From</th><th className="text-right">Amount</th><th className="text-right">Date</th></tr></thead>
-        <tbody>
-          {rows.map((t) => (
-            <tr key={t.id} className="border-t border-border">
-              <td className="py-2.5 font-mono text-xs">{t.reference}</td>
-              <td className="capitalize">{t.kind}</td><td>{t.method}</td><td className="text-muted-foreground">{t.counterparty ?? "—"}</td>
-              <td className={`text-right font-medium ${t.kind === "payin" ? "text-success" : ""}`}>{t.kind === "payin" ? "+" : "−"}{fmt(Number(t.amount), t.currency)}</td>
-              <td className="text-right text-xs text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-muted-foreground"><tr><th className="px-2 py-3">Price</th><th className="px-2">ID</th><th className="px-2">Customer</th><th className="px-2">Date</th><th className="px-2">Status</th><th className="relative w-10"><span className="sr-only">Details</span></th></tr></thead>
+          <tbody>
+            {rows.map((t) => (
+              <tr key={t.id} onClick={() => setSelected(t)} className="cursor-pointer border-t border-border transition-colors hover:bg-muted/70">
+                <td className={`whitespace-nowrap px-2 py-3 font-medium ${t.kind === "payin" ? "text-success" : ""}`}>{t.kind === "payin" ? "+" : "−"}{fmt(Number(t.amount), t.currency)}</td>
+                <td className="px-2 font-mono text-xs"><Button variant="link" size="sm" className="h-auto max-w-40 justify-start truncate p-0 font-mono text-xs" onClick={(e) => { e.stopPropagation(); setSelected(t); }} aria-label={`View transaction ${t.id}`}>{t.id}</Button></td>
+                <td className="max-w-48 truncate px-2">{t.counterparty ?? "—"}</td>
+                <td className="whitespace-nowrap px-2 text-xs text-muted-foreground">{new Date(t.created_at).toLocaleDateString()}</td>
+                <td className="px-2"><TransactionStatus status={t.status} /></td>
+                <td><ArrowRight className="h-4 w-4 text-muted-foreground" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
+        <DialogContent className="max-h-[85dvh] w-[calc(100%_-_2rem)] overflow-y-auto rounded-[8px] sm:rounded-[8px]">
+          <DialogHeader><DialogTitle>Transaction details</DialogTitle><DialogDescription>Payment record</DialogDescription></DialogHeader>
+          {selected && <>
+            <div className="flex items-center justify-between gap-3 border-b border-border pb-4"><p className="text-2xl font-semibold">{fmt(Number(selected.amount), selected.currency)}</p><TransactionStatus status={selected.status} /></div>
+            <dl className="space-y-4 text-sm">
+              {[['ID', selected.id], ['Reference', selected.reference], ['Customer', selected.counterparty ?? '—'], ['Date', new Date(selected.created_at).toLocaleString()], ['Type', selected.kind], ['Payment method', selected.method], ['Currency', selected.currency]].map(([label, value]) => <div key={label} className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}
+            </dl>
+          </>}
+        </DialogContent>
+      </Dialog>
+    </>
   );
+}
+
+function TransactionStatus({ status }: { status: string }) {
+  const tone = ["completed", "success", "successful"].includes(status) ? "bg-success/10 text-success" : ["failed", "cancelled"].includes(status) ? "bg-destructive/10 text-destructive" : "bg-secondary text-secondary-foreground";
+  return <span className={`inline-flex rounded-[6px] px-2 py-1 text-xs font-medium capitalize ${tone}`}>{status}</span>;
 }
 
 const txSchema = z.object({
