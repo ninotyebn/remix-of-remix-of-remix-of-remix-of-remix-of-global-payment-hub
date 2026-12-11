@@ -90,7 +90,7 @@ function AuthPage() {
   const pill = "absolute h-24 rotate-[-38deg] rounded-full";
   return (
     <div className="min-h-screen bg-card font-sans">
-      <div className="grid min-h-screen w-full gap-3 p-3 lg:grid-cols-2 lg:gap-0 lg:p-4">
+      <div className="grid min-h-screen w-full gap-3 p-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-0 lg:p-4">
         <aside className="bg-auth-panel relative flex rounded-3xl lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] flex-col justify-between gap-10 overflow-hidden p-7 text-primary-foreground sm:p-10">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             <span className={`${pill} -top-6 right-40 w-80 bg-primary-foreground/10`} />
@@ -104,8 +104,8 @@ function AuthPage() {
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-accent-foreground">L</span> LIVRA PAYMENT
           </Link>
           <div className="relative">
-            <h2 className="text-3xl font-extrabold leading-tight sm:text-5xl">Sign in &amp; Sign up</h2>
-            <p className="mt-3 max-w-sm text-base text-primary-foreground/80 sm:text-xl">Pay-ins, payouts, cards and payment links across Africa and the world.</p>
+            <h2 className="max-w-xl text-3xl font-extrabold leading-tight sm:text-5xl xl:text-6xl">Manage all your online payment in one place</h2>
+            <p className="mt-4 text-base font-semibold uppercase tracking-widest text-accent sm:text-xl">Trusted and secure</p>
             <Link to="/" className="mt-6 inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground">
               <ArrowLeft className="h-4 w-4" /> Back to home
             </Link>
@@ -113,14 +113,14 @@ function AuthPage() {
           <p className="relative hidden text-sm font-semibold text-primary-foreground/80 lg:block">Free sandbox · No card needed</p>
         </aside>
 
-        <main className="flex flex-col items-center justify-center px-5 py-10 sm:px-10">
-          <span className="grid h-20 w-20 place-items-center rounded-full bg-secondary text-primary"><UserRound className="h-10 w-10" /></span>
-          <div className="mt-6 w-full max-w-md">
+        <main className="flex flex-col items-center justify-center px-5 py-6 sm:px-8 lg:py-2">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-secondary text-primary"><UserRound className="h-7 w-7" /></span>
+          <div className={`mt-4 w-full ${isSignup ? "max-w-lg" : "max-w-md"}`}>
             <nav className="flex justify-center gap-1" aria-label="Account">
               <Link to="/auth" search={{}} className={tab(!isSignup)} aria-current={!isSignup ? "page" : undefined}>Sign in</Link>
               <Link to="/auth" search={{ mode: "signup" }} className={tab(isSignup)} aria-current={isSignup ? "page" : undefined}>Sign up</Link>
             </nav>
-            <div className="rounded-md border border-border px-5 py-8 sm:px-8">
+            <div className="rounded-md border border-border px-5 py-6 sm:px-7">
               {sent ? (
                 <div className="text-center">
                   <h1 className="text-2xl font-semibold">Check your email</h1>
@@ -130,7 +130,7 @@ function AuthPage() {
                 <>
                   <h1 className="text-center text-xl font-semibold">{isSignup ? "Create your account" : "Welcome back"}</h1>
                   <p className="mt-1 text-center text-sm text-muted-foreground">{isSignup ? "Start in sandbox — free, no card needed." : "Sign in to your dashboard."}</p>
-                  <form onSubmit={onSubmit} className="mt-6 space-y-5">
+                  <form onSubmit={onSubmit} className={`mt-5 grid gap-x-5 gap-y-4 ${isSignup ? "sm:grid-cols-2" : ""}`}>
                     {isSignup && (
                       <>
                         <label className={label}>Full name<input name="full_name" className={input} required /></label>
@@ -145,8 +145,8 @@ function AuthPage() {
                     )}
                     <label className={label}>Email<input name="email" type="email" autoComplete="email" className={input} required /></label>
                     <label className={label}>{isSignup ? "Password (8+ characters)" : "Password"}<input name="password" type="password" autoComplete={isSignup ? "new-password" : "current-password"} className={input} required /></label>
-                    <Turnstile siteKey={TURNSTILE_SITE_KEY} round={round} onToken={setCaptcha} />
-                    <div className="pt-2 text-center">
+                    <div className="sm:col-span-full"><Turnstile siteKey={TURNSTILE_SITE_KEY} round={round} onToken={setCaptcha} /></div>
+                    <div className="text-center sm:col-span-full">
                       <button disabled={busy} className="w-full max-w-56 rounded-md bg-primary py-3 text-sm font-semibold text-primary-foreground disabled:opacity-60">
                         {busy ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
                       </button>
