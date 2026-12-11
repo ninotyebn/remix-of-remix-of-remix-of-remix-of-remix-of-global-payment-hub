@@ -77,7 +77,8 @@ function useBalances(): [string, number][] {
   const tx = useTx();
   const wallets = useWallets();
   return useMemo(() => {
-    const b = walletBalances(tx.data ?? [], wallets.data ?? []);
+    if (!tx.data || !wallets.data) return [];
+    const b = walletBalances(tx.data, wallets.data);
     return b.length ? b : [["USD", 0]];
   }, [tx.data, wallets.data]);
 }
