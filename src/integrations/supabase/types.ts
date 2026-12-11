@@ -210,14 +210,21 @@ export type Database = {
       virtual_cards: {
         Row: {
           bg_image: string | null
+          billing_address: string | null
+          billing_city: string | null
+          billing_country: string | null
           color: string | null
           created_at: string
           currency: string
+          email: string | null
           frozen: boolean
+          holder_name: string | null
           id: string
           label: string
           last4: string
           logo_url: string | null
+          phone: string | null
+          postal_code: string | null
           spend_limit: number
           template: string
           user_id: string
@@ -225,28 +232,42 @@ export type Database = {
         ComputedFields: never
         Insert: {
           bg_image?: string | null
+          billing_address?: string | null
+          billing_city?: string | null
+          billing_country?: string | null
           color?: string | null
           created_at?: string
           currency?: string
+          email?: string | null
           frozen?: boolean
+          holder_name?: string | null
           id?: string
           label: string
           last4?: string
           logo_url?: string | null
+          phone?: string | null
+          postal_code?: string | null
           spend_limit?: number
           template?: string
           user_id?: string
         }
         Update: {
           bg_image?: string | null
+          billing_address?: string | null
+          billing_city?: string | null
+          billing_country?: string | null
           color?: string | null
           created_at?: string
           currency?: string
+          email?: string | null
           frozen?: boolean
+          holder_name?: string | null
           id?: string
           label?: string
           last4?: string
           logo_url?: string | null
+          phone?: string | null
+          postal_code?: string | null
           spend_limit?: number
           template?: string
           user_id?: string

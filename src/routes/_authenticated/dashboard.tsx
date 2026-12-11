@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import {
   Users, ArrowDownLeft, ArrowUpRight, ArrowRight, Plus, LayoutGrid, Wallet, ArrowLeftRight, Globe2, Zap, CreditCard, Code2, Settings, LogOut, Lock, ShieldCheck, Copy, Smartphone, Landmark, Snowflake, FlaskConical, Download, Palette, Upload,
 } from "lucide-react";
+import { PhoneInput } from "@/components/phone-input";
+import { toE164 } from "@/lib/phone";
 import { supabase } from "@/integrations/supabase/client";
 import { CARD_TEMPLATES, cardBackground } from "@/lib/cards";
 import { convert, UTILITY_TYPES, utilitiesFor, mergePriceList } from "@/lib/payments";
@@ -225,6 +227,7 @@ function Dashboard() {
             </div>
             <div className="flex items-center gap-2">
               {tab === "balance" && <AddWallet />}
+              {tab === "cards" && <IssueCard />}
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground"><FlaskConical className="h-3.5 w-3.5" />Sandbox</span>
               <button onClick={signOut} className="rounded-full p-2 text-muted-foreground md:hidden" aria-label="Sign out"><LogOut className="h-4 w-4" /></button>
             </div>
@@ -933,7 +936,7 @@ function Exchange() {
 }
 
 const CARD_VIEWS = [["overview", "Overview"], ["list", "Cards"]] as const;
-type VCard = { id: string; label: string; last4: string; spend_limit: number; currency: string; frozen: boolean; template: string; color: string | null; bg_image: string | null; logo_url: string | null; created_at: string };
+type VCard = { id: string; label: string; holder_name: string | null; phone: string | null; email: string | null; billing_country: string | null; billing_city: string | null; billing_address: string | null; postal_code: string | null; last4: string; spend_limit: number; currency: string; frozen: boolean; template: string; color: string | null; bg_image: string | null; logo_url: string | null; created_at: string };
 
 function useCards() {
   return useQuery({ queryKey: ["cards"], queryFn: async () => { const { data, error } = await supabase.from("virtual_cards").select("*").order("created_at"); if (error) throw error; return (data ?? []) as VCard[]; } });
@@ -970,22 +973,66 @@ function Cards() {
 
 function IssueCard() {
   const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
   const create = useMutation({
-    mutationFn: async (v: { label: string; spend_limit: number }) => { const { error } = await supabase.from("virtual_cards").insert(v); if (error) throw error; },
-    onSuccess: () => { toast.success("Virtual card issued"); qc.invalidateQueries({ queryKey: ["cards"] }); },
+    mutationFn: async (v: Record<string, string | number>) => { const { error } = await supabase.from("virtual_cards").insert(v as never); if (error) throw error; },
+    onSuccess: () => { toast.success("Virtual card issued"); setOpen(false); qc.invalidateQueries({ queryKey: ["cards"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const fld = (name: string, label: string, props: Record<string, unknown> = {}) => (
+    <div><label className="text-xs text-muted-foreground" htmlFor={`c-${name}`}>{label}</label><input id={`c-${name}`} name={name} required className={input} {...props} /></div>
+  );
   return (
-    <form className={card + " flex flex-wrap items-end gap-2"} onSubmit={(e) => {
-      e.preventDefault();
-      const p = z.object({ label: z.string().trim().min(2).max(40), spend_limit: z.coerce.number().positive().max(100000) }).safeParse(Object.fromEntries(new FormData(e.currentTarget)));
-      if (!p.success) { toast.error("Enter a card name and limit"); return; }
-      create.mutate(p.data); e.currentTarget.reset();
-    }}>
-      <div className="min-w-40 flex-1"><label className="text-xs text-muted-foreground" htmlFor="c-label">Card name</label><input id="c-label" name="label" placeholder="e.g. Online shopping" className={input} /></div>
-      <div className="w-36"><label className="text-xs text-muted-foreground" htmlFor="c-limit">Limit (USD)</label><input id="c-limit" name="spend_limit" type="number" defaultValue={500} className={input} /></div>
-      <button className="rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground">Issue card</button>
-    </form>
+    <>
+      <Button onClick={() => setOpen(true)} className="rounded-full"><Plus className="h-4 w-4" />Issue card</Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-[8px] sm:max-w-lg">
+          <DialogHeader><DialogTitle>Issue virtual card</DialogTitle><DialogDescription>All fields are required for the card to be issued.</DialogDescription></DialogHeader>
+          <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => {
+            e.preventDefault();
+            const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
+            const phone = toE164(f["phone_national"] ?? "", f["phone_country"] ?? "");
+            if (!phone) { toast.error("Enter a valid phone number"); return; }
+            const p = z.object({
+              label: z.string().trim().min(2).max(40), holder_name: z.string().trim().min(2).max(26), email: z.string().trim().email().max(120),
+              spend_limit: z.coerce.number().positive().max(100000), currency: z.string().length(3),
+              billing_country: z.string().min(2), billing_city: z.string().trim().min(2).max(60), billing_address: z.string().trim().min(3).max(120), postal_code: z.string().trim().min(2).max(12),
+            }).safeParse(f);
+            if (!p.success) { toast.error("Please fill in every field correctly"); return; }
+            create.mutate({ ...p.data, phone });
+          }}>
+            {fld("label", "Card name", { placeholder: "e.g. Online shopping" })}
+            {fld("holder_name", "Name on card", { placeholder: "As it should appear" })}
+            <div className="sm:col-span-2"><p className="text-xs text-muted-foreground">Linked phone number</p><div className="mt-1"><PhoneInput /></div></div>
+            <div className="sm:col-span-2">{fld("email", "Email", { type: "email" })}</div>
+            {fld("spend_limit", "Spend limit", { type: "number", defaultValue: 500, min: 1 })}
+            <div><p className="text-xs text-muted-foreground">Currency</p><Pick name="currency" label="Currency" defaultValue="USD" options={CURRENCY_OPTIONS} className="mt-1 h-[42px] w-full" /></div>
+            <div><p className="text-xs text-muted-foreground">Billing country</p><Pick name="billing_country" label="Billing country" defaultValue="KE" options={COUNTRY_OPTIONS} className="mt-1 h-[42px] w-full" /></div>
+            {fld("billing_city", "City")}
+            <div className="sm:col-span-2">{fld("billing_address", "Billing address", { placeholder: "Street and building" })}</div>
+            {fld("postal_code", "Postal code")}
+            <Button type="submit" disabled={create.isPending} className="self-end rounded-[6px]">{create.isPending ? "Issuing…" : "Issue card"}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function CardRows({ list }: { list: VCard[] }) {
+  if (list.length === 0) return <p className="py-6 text-center text-sm text-muted-foreground">No cards yet. Use "Issue card" at the top.</p>;
+  return (
+    <ul className="divide-y divide-border">
+      {list.map((c) => (
+        <li key={c.id}>
+          <Link to="/dashboard" search={{ tab: "cards", view: "details", card: c.id }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3 hover:bg-muted/50">
+            <span style={{ background: cardBackground(c) }} className="h-8 w-12 shrink-0 rounded-[4px]" />
+            <span className="min-w-0"><span className="block truncate font-medium">{c.label}</span><span className="block truncate text-xs text-muted-foreground">{c.holder_name ?? "—"} · •••• {c.last4}</span></span>
+            <span className="text-right text-xs"><span className="block font-semibold">{fmt(Number(c.spend_limit), c.currency)}</span><span className={c.frozen ? "text-destructive" : "text-muted-foreground"}>{c.frozen ? "Frozen" : "Active"}</span></span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1005,34 +1052,17 @@ function CardsOverview() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => <div key={s.label} className={card}><p className="text-xs text-muted-foreground">{s.label}</p><p className="mt-1 text-xl font-semibold">{s.value}</p></div>)}
       </div>
-      <IssueCard />
       <div className={card}>
         <div className="flex items-center justify-between"><h2 className="font-semibold">Recent cards</h2><Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-sm text-primary">View all</Link></div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {list.slice(-3).reverse().map((c) => <Link key={c.id} to="/dashboard" search={{ tab: "cards", view: "details", card: c.id }} aria-label={`Open ${c.label}`}><CardFace c={c} /></Link>)}
-          {list.length === 0 && <p className="text-sm text-muted-foreground">No cards yet. Issue one for online shopping and subscriptions.</p>}
-        </div>
-      </div>
+        <CardRows list={list.slice(-5).reverse()} />
+            </div>
     </div>
   );
 }
 
 function CardList() {
   const list = useCards().data ?? [];
-  return (
-    <div className={card}>
-      <h2 className="font-semibold">All cards</h2>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((c) => (
-          <Link key={c.id} to="/dashboard" search={{ tab: "cards", view: "details", card: c.id }} aria-label={`Open ${c.label}`} className="block space-y-1.5">
-            <CardFace c={c} />
-            <p className="flex justify-between text-xs text-muted-foreground"><span>{c.label}</span><span>{c.frozen ? "Frozen" : "Active"}</span></p>
-          </Link>
-        ))}
-        {list.length === 0 && <p className="text-sm text-muted-foreground">No cards yet. <Link to="/dashboard" search={{ tab: "cards", view: "overview" }} className="text-primary underline">Issue a card</Link></p>}
-      </div>
-    </div>
-  );
+  return <div className={card}><h2 className="font-semibold">All cards</h2><div className="mt-2"><CardRows list={list} /></div></div>;
 }
 
 function CardDetails({ id }: { id: string }) {
@@ -1046,7 +1076,7 @@ function CardDetails({ id }: { id: string }) {
   });
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   if (!c) return <p className={card + " text-sm"}>Card not found. <Link to="/dashboard" search={{ tab: "cards", view: "list" }} className="text-primary underline">Back to cards</Link></p>;
-  const rows: [string, string][] = [["Card name", c.label], ["Number", `•••• •••• •••• ${c.last4}`], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
+  const rows: [string, string][] = [["Card name", c.label], ["Name on card", c.holder_name ?? "—"], ["Linked phone", c.phone ?? "—"], ["Email", c.email ?? "—"], ["Billing address", [c.billing_address, c.billing_city, c.postal_code, c.billing_country].filter(Boolean).join(", ") || "—"], ["Number", `•••• •••• •••• ${c.last4}`], ["Spend limit", fmt(Number(c.spend_limit), c.currency)], ["Currency", c.currency], ["Status", c.frozen ? "Frozen" : "Active"], ["Issued", new Date(c.created_at).toLocaleDateString()]];
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="space-y-3">
