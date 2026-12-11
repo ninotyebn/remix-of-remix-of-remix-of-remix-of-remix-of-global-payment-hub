@@ -75,7 +75,18 @@ describe("utilitiesFor", () => {
   });
 });
 
-import { mergePriceList } from "@/lib/payments";
+import { mergePriceList, utilityPriceList, UTILITY_TYPES } from "@/lib/payments";
+describe("utility price lists", () => {
+  it.each(UTILITY_TYPES)("opens only %s prices", (type) => {
+    const rows = UTILITY_TYPES.map((t) => ({ type: t, provider: "Provider", face: 100, price: 105, custom: true }));
+    expect(utilityPriceList(rows, type)).toEqual([{ type, provider: "Provider", face: 100, price: 105, custom: true }]);
+  });
+  it("keeps each provider's prices separate", () => {
+    const rows = mergePriceList("KE", [{ id: "w", utility_type: "Water", network: "Nairobi Water", face_value: 100, price: 110 }]);
+    expect(utilityPriceList(rows, "Water", "Nairobi Water")).toEqual([{ id: "w", type: "Water", provider: "Nairobi Water", face: 100, price: 110, custom: true }]);
+    expect(utilityPriceList(rows, "Water", "Other Water")).toEqual([]);
+  });
+});
 describe("mergePriceList", () => {
   it("lets a business price replace the standard one", () => {
     const rows = mergePriceList("KE", [{ id: "x", utility_type: "Airtime", network: "Safaricom", face_value: 100, price: 105 }]);

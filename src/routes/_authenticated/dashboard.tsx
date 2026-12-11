@@ -10,14 +10,14 @@ import { PhoneInput } from "@/components/phone-input";
 import { toE164 } from "@/lib/phone";
 import { supabase } from "@/integrations/supabase/client";
 import { CARD_TEMPLATES, cardBackground, cardFunds, fundedWallets } from "@/lib/cards";
-import { convert, UTILITY_TYPES, utilitiesFor, mergePriceList } from "@/lib/payments";
+import { convert, UTILITY_TYPES, utilitiesFor, mergePriceList, utilityPriceList } from "@/lib/payments";
 import { COUNTRIES, CURRENCIES, canMoveMoneyOut, RATES, filterTransactions, fmt, methodType, settlement, totalIn, transactionsCsv, walletBalances, type MethodType } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional(), view: z.string().optional(), ucountry: z.string().optional(), utype: z.string().optional(), card: z.string().optional() }),
+  validateSearch: z.object({ tab: z.string().optional(), action: z.string().optional(), type: z.string().optional(), status: z.string().optional(), from: z.string().optional(), to: z.string().optional(), cur: z.string().optional(), view: z.string().optional(), ucountry: z.string().optional(), utype: z.string().optional(), uprovider: z.string().optional(), card: z.string().optional() }),
   head: () => ({ meta: [
     { title: "Dashboard — Livra Payment" },
     { name: "description", content: "Manage your Livra Payment balances, pay-ins, payouts and virtual cards." },
@@ -354,11 +354,9 @@ function UtilityOverview({ verified, country }: { verified: boolean; country: st
   const cc = search.ucountry ?? country;
   const type = search.utype ?? "all";
   const c = COUNTRIES.find((x) => x.code === cc) ?? COUNTRIES[0];
-  const cur = c?.currency ?? "USD";
   const bills = useBills();
   const mine = (bills.data ?? []).filter((b) => b.country === cc && (type === "all" || b.category === type));
   const list = utilitiesFor(cc, type);
-  const [pay, setPay] = useState<{ provider: string; type: string; amount?: number | null; account?: string | null } | null>(null);
   const set = (k: "ucountry" | "utype", v: string) => navigate({ to: "/dashboard", search: { ...search, tab: "utilities", [k]: v } });
   return (
     <>
@@ -368,23 +366,26 @@ function UtilityOverview({ verified, country }: { verified: boolean; country: st
         <Pick label="Type" options={TYPE_OPTIONS} value={type} onChange={(v) => set("utype", v)} />
       </div>
       {!verified && <Locked what="Bill payments" />}
+      <div className="flex flex-wrap gap-2">
+        {UTILITY_TYPES.map((utility) => <Button key={utility} asChild variant="outline" className="rounded-[6px]"><Link to="/dashboard" search={{ tab: "utilities", view: "prices", ucountry: cc, utype: utility }}><Zap className="h-4 w-4" />{utility}<ArrowRight className="h-4 w-4" /></Link></Button>)}
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {list.map((u) => (
-          <button key={u.provider} disabled={!verified && u.type !== "Airtime"} onClick={() => u.type === "Airtime" ? navigate({ to: "/dashboard", search: { tab: "utilities", view: "airtime", ucountry: cc } }) : setPay(u)} className="rounded-[8px] border border-border bg-card p-4 text-left hover:border-primary disabled:opacity-60">
+          <Link key={`${u.type}-${u.provider}`} to="/dashboard" search={{ tab: "utilities", view: "prices", ucountry: cc, utype: u.type, uprovider: u.provider }} className="min-w-0 rounded-[8px] border border-border bg-card p-4 text-left hover:border-primary focus-visible:outline-2 focus-visible:outline-ring">
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{u.type}</p>
-            <p className="mt-1 truncate font-semibold">{u.provider}</p>
-          </button>
+            <p className="mt-1 break-words font-semibold">{u.provider}</p>
+            <ArrowRight className="mt-3 h-4 w-4 text-primary" />
+          </Link>
         ))}
         {mine.map((b) => (
-          <button key={b.id} disabled={!verified} onClick={() => setPay({ provider: b.name, type: b.category, amount: b.amount, account: b.account_ref })} className="rounded-[8px] border border-dashed border-primary/50 bg-card p-4 text-left hover:border-primary disabled:opacity-60">
+          <Link key={b.id} to="/dashboard" search={{ tab: "utilities", view: "prices", ucountry: cc, utype: b.category, uprovider: b.name }} className="min-w-0 rounded-[8px] border border-dashed border-primary/50 bg-card p-4 text-left hover:border-primary">
             <p className="text-[11px] uppercase tracking-wide text-primary">Your bill · {b.category}</p>
             <p className="mt-1 truncate font-semibold">{b.name}</p>
             {b.amount != null && <p className="text-xs text-muted-foreground">{fmt(b.amount, b.currency)}</p>}
-          </button>
+          </Link>
         ))}
         {list.length + mine.length === 0 && <p className="col-span-full py-6 text-center text-sm text-muted-foreground">No utilities of this type here yet. <Link to="/dashboard" search={{ tab: "utilities", view: "create" }} className="text-primary underline">Create your own bill</Link></p>}
       </div>
-      <PayBill item={pay} currency={cur} onClose={() => setPay(null)} />
     </>
   );
 }
@@ -461,7 +462,7 @@ function Airtime({ verified, country }: { verified: boolean; country: string }) 
       </div>
       {!verified && <Locked what="Airtime top-ups" />}
       <div className={card}>
-        <h2 className="font-semibold">Your price list</h2>
+        <div className="flex items-center justify-between gap-2"><h2 className="font-semibold">Your price list</h2><Button asChild variant="outline" size="sm"><Link to="/dashboard" search={{ tab: "utilities", view: "prices", ucountry: cc, utype: "Airtime" }}>Price list<ArrowRight /></Link></Button></div>
         <p className="text-sm text-muted-foreground">Set what you charge customers for each airtime value.</p>
         <form onSubmit={(e) => { e.preventDefault(); add.mutate(new FormData(e.currentTarget)); e.currentTarget.reset(); }} className="mt-4 grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <div className="text-sm"><span>Network</span><Pick label="Network" options={networks.map((n) => ({ value: n, label: n }))} value={network} onChange={setNet} className="mt-1 w-full" /></div>
@@ -492,19 +493,22 @@ function PriceList({ country }: { country: string }) {
   const qc = useQueryClient();
   const profile = useProfile();
   const business = profile.data?.business_name || profile.data?.full_name || "Your business";
+  const verified = canMoveMoneyOut(profile.data?.verification_status);
+  const [pay, setPay] = useState<{ provider: string; type: string; amount: number } | null>(null);
   const cc = search.ucountry ?? country;
   const type = search.utype ?? "all";
+  const selectedProvider = search.uprovider;
   const cur = COUNTRIES.find((x) => x.code === cc)?.currency ?? "USD";
   const q = useQuery({ queryKey: ["airtime_prices", cc, "all"], queryFn: async () => { const { data, error } = await supabase.from("airtime_prices").select("*").eq("country", cc); if (error) throw error; return data ?? []; } });
-  const rows = mergePriceList(cc, (q.data ?? []).map((r) => ({ ...r, face_value: Number(r.face_value), price: Number(r.price) }))).filter((r) => type === "all" || r.type === type);
+  const rows = utilityPriceList(mergePriceList(cc, (q.data ?? []).map((r) => ({ ...r, face_value: Number(r.face_value), price: Number(r.price) }))), type, selectedProvider);
   const [edit, setEdit] = useState<{ type: string; provider: string; face?: number; price?: number } | null>(null);
   const [t, setT] = useState("Airtime");
   const [prov, setProv] = useState("");
-  const providers = utilitiesFor(cc, t).map((u) => u.provider);
+  const providers = [...new Set([...utilitiesFor(cc, t).map((u) => u.provider), ...(prov ? [prov] : [])])];
   const provider = providers.includes(prov) ? prov : (providers[0] ?? "");
   function open(r?: { type: string; provider: string; face?: number; price?: number }) {
     const ty = r?.type ?? (type !== "all" ? type : "Airtime");
-    setT(ty); setProv(r?.provider ?? ""); setEdit(r ?? { type: ty, provider: "" });
+    setT(ty); setProv(r?.provider ?? selectedProvider ?? ""); setEdit(r ?? { type: ty, provider: selectedProvider ?? "" });
   }
   const save = useMutation({
     mutationFn: async (f: FormData) => {
@@ -524,26 +528,31 @@ function PriceList({ country }: { country: string }) {
     mutationFn: async (id: string) => { const { error } = await supabase.from("airtime_prices").delete().eq("id", id); if (error) throw error; },
     onSuccess: () => { toast.success("Back to standard price"); qc.invalidateQueries({ queryKey: ["airtime_prices"] }); },
   });
-  const set = (k: "ucountry" | "utype", v: string) => navigate({ to: "/dashboard", search: { ...search, tab: "utilities", view: "prices", [k]: v } });
+  const set = (k: "ucountry" | "utype", v: string) => {
+    const { uprovider: _provider, ...rest } = search;
+    navigate({ to: "/dashboard", search: { ...rest, tab: "utilities", view: "prices", [k]: v } });
+  };
   return (
     <div className="space-y-4">
+      <Link to="/dashboard" search={{ tab: "utilities", view: "overview", ucountry: cc }} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">← Utilities</Link>
       <div className={card + " grid gap-3 lg:grid-cols-[minmax(0,1fr)_200px_170px_auto] lg:items-end"}>
-        <div className="min-w-0"><p className="text-xs uppercase tracking-wide text-muted-foreground">Price list</p><h2 className="truncate text-lg font-semibold">{business}</h2><p className="text-sm text-muted-foreground">Standard prices apply until you set your own.</p></div>
+        <div className="min-w-0"><p className="text-xs text-muted-foreground">{business}</p><h2 className="break-words text-lg font-semibold">{selectedProvider ? `${selectedProvider} price list` : type === "all" ? "Price list" : `${type} price list`}</h2><p className="text-sm text-muted-foreground">Standard prices apply until you set your own.</p></div>
         <Pick label="Price list country" options={COUNTRY_OPTIONS} value={cc} onChange={(v) => set("ucountry", v)} />
         <Pick label="Price list type" options={TYPE_OPTIONS} value={type} onChange={(v) => set("utype", v)} />
         <Button onClick={() => open()} className="h-10 rounded-[6px]"><Plus className="h-4 w-4" />Create price</Button>
       </div>
       <div className={card + " overflow-x-auto"}>
-        {rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No prices yet. Use Create price to add one.</p> : (
-          <table className="w-full text-sm">
+        {q.isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">Loading prices…</p> : q.isError ? <p className="py-6 text-center text-sm text-destructive">Unable to load prices. Please reload.</p> : rows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No prices yet{selectedProvider ? ` for ${selectedProvider}` : type !== "all" ? ` for ${type}` : ""}.</p> : (
+          <table className="w-full min-w-[680px] text-sm [&_td]:pr-4 [&_th]:pr-4">
             <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-2">Type</th><th>Provider</th><th>Value</th><th>Price</th><th>Source</th><th /></tr></thead>
             <tbody className="divide-y divide-border">{rows.map((r) => (
               <tr key={`${r.type}${r.provider}${r.face}`}>
                 <td className="py-2.5">{r.type}</td><td className="font-medium">{r.provider}</td><td>{fmt(r.face, cur)}</td><td className="font-semibold">{fmt(r.price, cur)}</td>
                 <td><span className={`rounded-full px-2 py-0.5 text-[11px] ${r.custom ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>{r.custom ? "Your price" : "Standard"}</span></td>
                 <td className="whitespace-nowrap text-right">
-                  <button onClick={() => open(r)} className="rounded-full px-2 py-1 text-xs text-primary hover:bg-secondary">{r.custom ? "Edit" : "Customize"}</button>
-                  {r.custom && r.id && <button onClick={() => del.mutate(r.id ?? "")} className="rounded-full px-2 py-1 text-xs text-destructive hover:bg-destructive/10">Remove</button>}
+                  <Button size="sm" variant="ghost" disabled={!verified} onClick={() => setPay({ provider: r.provider, type: r.type, amount: r.face })}>{verified ? <ArrowUpRight className="h-3 w-3" /> : <Lock className="h-3 w-3" />}Pay</Button>
+                  <Button size="sm" variant="ghost" onClick={() => open(r)}>{r.custom ? "Edit" : "Customize"}</Button>
+                  {r.custom && r.id && <Button size="sm" variant="ghost" onClick={() => del.mutate(r.id ?? "")} className="text-destructive">Remove</Button>}
                 </td>
               </tr>
             ))}</tbody>
@@ -557,13 +566,14 @@ function PriceList({ country }: { country: string }) {
             <div className="text-sm"><span>Type</span><Pick label="Price type" options={TYPE_OPTIONS.slice(1)} value={t} onChange={(v) => { setT(v); setProv(""); }} className="mt-1 w-full" /></div>
             {providers.length > 0
               ? <div className="text-sm"><span>Provider</span><Pick label="Price provider" options={providers.map((p) => ({ value: p, label: p }))} value={provider} onChange={setProv} className="mt-1 w-full" /></div>
-              : <label className="block text-sm">Provider<input name="custom_provider" required className={input + " mt-1"} /></label>}
+              : <label className="block text-sm">Provider<input name="custom_provider" required defaultValue={edit?.provider ?? ""} className={input + " mt-1"} /></label>}
             <label className="block text-sm">Value ({cur})<input name="face" type="number" min="1" step="any" required defaultValue={edit?.face ?? ""} className={input + " mt-1"} /></label>
             <label className="block text-sm">Your price ({cur})<input name="price" type="number" min="1" step="any" required defaultValue={edit?.price ?? ""} className={input + " mt-1"} /></label>
             <Button type="submit" disabled={save.isPending} className="w-full rounded-[6px]">{save.isPending ? "Saving…" : "Save price"}</Button>
           </form>
         </DialogContent>
       </Dialog>
+      <PayBill item={pay} currency={cur} onClose={() => setPay(null)} />
     </div>
   );
 }

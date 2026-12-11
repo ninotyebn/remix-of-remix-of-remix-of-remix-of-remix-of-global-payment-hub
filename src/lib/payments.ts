@@ -134,6 +134,10 @@ export const STANDARD_PRICES: Record<string, [string, string, number][]> = {
   ZA: [["Airtime", "Vodacom", 50], ["Electricity", "Eskom Prepaid", 200]],
 };
 export type PriceRow = { type: string; provider: string; face: number; price: number; custom: boolean; id?: string };
+/** Each utility and provider has a scoped price list; absent filters show all prices. */
+export function utilityPriceList(rows: PriceRow[], type?: string, provider?: string): PriceRow[] {
+  return rows.filter((row) => (!type || type === "all" || row.type === type) && (!provider || row.provider === provider));
+}
 /** Business prices override the standard price for the same type, provider and value. */
 export function mergePriceList(country: string, custom: { id: string; utility_type: string; network: string; face_value: number; price: number }[]): PriceRow[] {
   const key = (t: string, p: string, f: number) => `${t}|${p}|${f}`;
