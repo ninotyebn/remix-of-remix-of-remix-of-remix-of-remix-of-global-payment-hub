@@ -91,7 +91,7 @@ function AuthPage() {
   return (
     <div className="min-h-screen bg-card font-sans">
       <div className="grid min-h-screen w-full gap-3 p-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-0 lg:p-4">
-        <aside className="bg-auth-panel relative flex rounded-3xl lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] flex-col justify-between gap-10 overflow-hidden p-7 text-primary-foreground sm:p-10">
+        <aside className="bg-auth-panel relative flex rounded-3xl lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] flex-col items-center justify-between gap-10 overflow-hidden p-7 text-center text-primary-foreground sm:p-10">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             <span className={`${pill} -top-6 right-40 w-80 bg-primary-foreground/10`} />
             <span className={`${pill} top-10 -right-16 w-96 bg-primary/70`} />
@@ -103,7 +103,7 @@ function AuthPage() {
           <Link to="/" className="relative flex items-center gap-2 font-bold tracking-tight">
             <span className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-accent-foreground">L</span> LIVRA PAYMENT
           </Link>
-          <div className="relative">
+          <div className="relative flex flex-col items-center">
             <h2 className="max-w-xl text-3xl font-extrabold leading-tight sm:text-5xl xl:text-6xl">Manage all your online payment in one place</h2>
             <p className="mt-4 text-base font-semibold uppercase tracking-widest text-accent sm:text-xl">Trusted and secure</p>
             <Link to="/" className="mt-6 inline-flex items-center gap-2 rounded-md bg-accent px-5 py-2.5 text-sm font-semibold text-accent-foreground">
