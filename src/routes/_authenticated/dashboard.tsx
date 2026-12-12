@@ -60,7 +60,10 @@ function useProfile() {
       const { data: u } = await supabase.auth.getUser();
       const { data, error } = await supabase.from("profiles").select("*").eq("id", u.user?.id ?? "").maybeSingle();
       if (error) throw error;
-      return { ...data, id: u.user?.id ?? "", email: u.user?.email ?? "" };
+      // Fall back to what the owner typed at sign-up if the profile has no name yet.
+      const meta = (u.user?.user_metadata ?? {}) as Record<string, unknown>;
+      const typed = (k: string) => (typeof meta[k] === "string" ? (meta[k] as string) : null);
+      return { ...data, business_name: data?.business_name || typed("business_name"), full_name: data?.full_name || typed("full_name"), id: u.user?.id ?? "", email: u.user?.email ?? "" };
     },
   });
 }
@@ -223,23 +226,23 @@ function Dashboard() {
               </div>
             ))}
           </nav>
-          <section aria-label="Account" className="mt-auto rounded-[8px] bg-ink p-3 text-ink-foreground">
+          <section aria-label="Account" className="mt-auto rounded-[8px] border border-border bg-secondary p-3 text-foreground">
             <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5">
               <span className="grid h-10 w-10 place-items-center overflow-hidden rounded-[6px] bg-primary text-sm font-semibold uppercase text-primary-foreground">
                 {p?.logo_url ? <img src={p.logo_url} alt="" className="h-full w-full object-cover" /> : (business.slice(0, 1) || "?")}
               </span>
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold">{business}</p>
-                <p className="truncate text-xs opacity-70">{name}</p>
+                <p className="truncate text-xs text-muted-foreground">{name}</p>
               </div>
             </div>
             <div className="mt-3 flex items-center gap-1.5 text-xs">
-              <span className={`h-2 w-2 rounded-full ${verified ? "bg-success" : "bg-accent"}`} />
-              <span className="capitalize opacity-90">{p?.verification_status ?? "unverified"} account</span>
+              <span className={`h-2 w-2 rounded-full ${verified ? "bg-success" : "bg-muted-foreground"}`} />
+              <span className="capitalize text-secondary-foreground">{p?.verification_status ?? "unverified"} account</span>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-ink-foreground/15 pt-3">
-              <Link to="/dashboard" search={{ tab: "settings" }} className="inline-flex items-center justify-center gap-1.5 rounded-[6px] bg-ink-foreground/10 px-2 py-1.5 text-xs font-medium hover:bg-ink-foreground/20"><Settings className="h-3.5 w-3.5" />Settings</Link>
-              <button onClick={signOut} className="inline-flex items-center justify-center gap-1.5 rounded-[6px] bg-ink-foreground/10 px-2 py-1.5 text-xs font-medium hover:bg-ink-foreground/20"><LogOut className="h-3.5 w-3.5" />Sign out</button>
+            <div className="mt-3 grid grid-cols-2 gap-1.5 border-t border-border pt-3">
+              <Link to="/dashboard" search={{ tab: "settings" }} className="inline-flex items-center justify-center gap-1.5 rounded-[6px] border border-border bg-card px-2 py-1.5 text-xs font-medium hover:bg-muted"><Settings className="h-3.5 w-3.5" />Settings</Link>
+              <button onClick={signOut} className="inline-flex items-center justify-center gap-1.5 rounded-[6px] border border-border bg-card px-2 py-1.5 text-xs font-medium hover:bg-muted"><LogOut className="h-3.5 w-3.5" />Sign out</button>
             </div>
           </section>
         </aside>
@@ -701,15 +704,19 @@ function Overview({ verified }: { verified: boolean }) {
   return (
     <>
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,2fr)]">
-        <section aria-label="Balance summary" className="min-w-0 rounded-[8px] border border-border bg-ink p-5 text-ink-foreground">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2"><h2 className="text-sm font-medium opacity-80">Wallet balance</h2><Wallet className="h-5 w-5 shrink-0" /></div>
-          <div className="mt-4 grid min-h-16 grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+        <section aria-label="Balance summary" className="min-w-0 rounded-2xl bg-card-gradient p-5 text-primary-foreground shadow-soft">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs opacity-80"><span>Livra Wallet</span><Wallet className="h-4 w-4 shrink-0" /></div>
+          <h2 className="mt-6 text-sm font-medium opacity-80">Wallet balance</h2>
+          <div className="mt-1 grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
             <div className="min-w-0">
-              <p className="break-words text-3xl font-semibold">{fmt(totalIn(balances, cur), cur)}</p>
+              <p className="break-words text-3xl font-bold">{fmt(totalIn(balances, cur), cur)}</p>
             </div>
             <Pick dark label="Display currency" value={cur} onChange={(v) => navigate({ to: ".", replace: true, search: (prev) => ({ ...prev, cur: v }) })} options={CURRENCY_OPTIONS} className="w-24" />
           </div>
-          <WalletActions verified={verified} />
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Link to="/dashboard" search={{ tab: "deposit" }} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-accent px-3 text-sm font-semibold text-accent-foreground"><Plus className="h-4 w-4" />Deposit</Link>
+            <Link to="/dashboard" search={{ tab: "withdraw" }} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-primary-foreground/15 px-3 text-sm font-semibold hover:bg-primary-foreground/25"><ArrowUpRight className="h-4 w-4" />Withdraw</Link>
+          </div>
         </section>
         <div className="grid min-w-0 grid-cols-2 gap-3">
           {summaries.map((s) => (
